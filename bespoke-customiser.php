@@ -62,6 +62,7 @@ add_action( 'plugins_loaded', function() {
         'customiser-hero-world.php',    // [bespoke_hero_world] scroll-driven rotating world hero
         'customiser-fpd-archive.php',   // makes historic Fancy Product Designer orders readable
         'customiser-schema.php',        // brand, UK postage and returns in the product data Google reads
+        'customiser-checkout.php',      // "Club name" at checkout when the basket has an uploaded badge
     ];
 
     $missing = [];
@@ -155,3 +156,19 @@ add_action( 'init', function() {
 
 // Create the badge folder, protected, on activation.
 register_activation_hook( __FILE__, 'bespoke_protect_upload_dirs' );
+
+/**
+ * A starter Content-Security-Policy on every front-end page (security
+ * review, 29 Oct 2026). Only the parts that can't break the shop: no
+ * plugin/Flash objects, no <base> tag pointing scripts elsewhere, nobody
+ * else framing the site (as X-Frame-Options already says, for browsers that
+ * only read CSP), and old http:// addresses fetched over https. Scripts,
+ * styles, fonts and payment frames are left open on purpose — the customiser
+ * runs inline and the shop loads from Google, Meta and PayPal, so a strict
+ * list would break checkout the first time any of them changed.
+ */
+add_action( 'send_headers', function () {
+    if ( ! headers_sent() ) {
+        header( "Content-Security-Policy: object-src 'none'; base-uri 'self'; frame-ancestors 'self'; upgrade-insecure-requests" );
+    }
+} );

@@ -1656,7 +1656,12 @@ body{font-family:"Inter",system-ui,sans-serif;background:#0D0D0D;display:flex;ju
    thickness, print options and font names must reach WooCommerce in English
    or the variation matcher stops finding the right price. */
 function bespokeT(text){
-  var out = (window.BESPOKE_I18N && window.BESPOKE_I18N[text]) || text;
+  // A few callers build HTML with this wording (face tabs, tag toggle,
+  // colour zone, boot size row). Translations come from people and
+  // translation services, so no < or > gets through from them; the
+  // English is ours. Attribute callers use setAttribute, so quotes are fine.
+  var tr = window.BESPOKE_I18N && window.BESPOKE_I18N[text];
+  var out = tr ? String(tr).replace(/[<>]/g, '') : text;
   if (arguments.length > 1){
     var args = Array.prototype.slice.call(arguments, 1), i = 0;
     out = String(out).replace(/%[sd]/g, function(){ return (i < args.length) ? args[i++] : ''; });
