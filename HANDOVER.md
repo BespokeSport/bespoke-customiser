@@ -1499,7 +1499,16 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   Map isn't held back by Complianz.
 
 **Still to do:** orphan badge/preview cleanup (report first); translation on
-live (TranslatePress); check Meta tracking in Events Manager.
+live (TranslatePress); the contact-page Google Map behind a "Show map" button
+(next release); Nick removes the Poptin plugin.
+
+**Meta tracking is healthy (checked 29 Oct, so §10 item 10 is out of date):**
+pixel "BEspoke Sports - Meta Pixel" 6438976462798898 (BE:spoke portfolio;
+the two other BEspoke pixels are empty spares), Conversions API + browser,
+27.1K events in 28 days, no Diagnostics errors. After launch: PageView,
+ViewContent, AddToCart and InitiateCheckout all arriving (the customiser's
+AJAX add-to-cart is counted). Purchase last came 13 h before launch — confirm
+it updates on the first real post-launch order.
 
 ## 7. Tooling notes (for you, on the new machine)
 
