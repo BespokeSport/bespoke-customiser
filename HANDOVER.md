@@ -1539,6 +1539,13 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   Same release: on phones the TranslatePress floating language button slides
   out of the way while the active step's button row is in the bottom strip
   (`bespoke_customiser_print_switcher_dodge()` in customiser-i18n.php).
+- **1.4.4 — flag missing on page open.** Nick then moved the floating flag to the
+  TOP of the screen, but the 1.4.3 rule still hid it while the button row was in
+  the bottom strip — which on a phone is where the row starts, so the flag only
+  appeared after scrolling. The rule now hides it only while the row truly
+  overlaps the flag, wherever TranslatePress floats it (slides up if top, down if
+  bottom). Test note: the in-app pane freezes CSS transitions, so read the
+  end state with `transition:none`, not mid-animation values.
 
 **Still to do:** orphan badge/preview cleanup (report first); translation on
 live (TranslatePress); the contact-page Google Map behind a "Show map" button

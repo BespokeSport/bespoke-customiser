@@ -315,11 +315,16 @@ function bespoke_customiser_print_ui_strings() {
 
 /**
  * Keep TranslatePress's floating language button off the customiser's
- * buttons on phones. It sits fixed at the bottom right of the screen, so as
- * the customer scrolls, the active step's button row (price, Add to basket,
- * Back / Next) passes underneath it (Nick, 29 Oct 2026). While that row is in
- * the bottom strip of the screen the button slides down out of sight, and it
- * comes back once the row has moved on. Every language, English included.
+ * buttons on phones. It is fixed to the screen, so as the customer scrolls,
+ * the active step's button row (price, Add to basket, Back / Next) can pass
+ * underneath it (Nick, 29 Oct 2026). Only while the row is actually under the
+ * button does it slide out of sight; it comes back as soon as the row has
+ * moved on. Works wherever the button is set to float (top or bottom, under
+ * TranslatePress → Settings → Language Switcher), every language included.
+ *
+ * 1.4.3 hid it whenever the row was in the bottom strip of the screen. Once
+ * Nick moved the flag to the top that was wrong: on a phone the row starts
+ * near the bottom, so the flag was missing until the customer had scrolled.
  */
 function bespoke_customiser_print_switcher_dodge() {
 	?>
@@ -327,6 +332,7 @@ function bespoke_customiser_print_switcher_dodge() {
 @media (max-width: 767px) {
 	.trp-floating-switcher { transition: transform .2s ease, opacity .2s ease; }
 	body.bespoke-ls-tucked .trp-floating-switcher { transform: translateY(120%); opacity: 0; pointer-events: none; }
+	body.bespoke-ls-tucked .trp-floating-switcher.trp-switcher-position-top { transform: translateY(-120%); }
 }
 </style>
 <script id="bespoke-ls-dodge-js">
@@ -339,11 +345,15 @@ function bespoke_customiser_print_switcher_dodge() {
 		if (!sw) return;
 		var tuck = false;
 		if (phone.matches) {
-			var strip = window.innerHeight - (sw.offsetHeight || 54) - 12;
+			// Where the button sits when showing: take off any slide already applied.
+			var s = sw.getBoundingClientRect();
+			var t = window.getComputedStyle(sw).transform;
+			var shift = (t && t !== 'none' && window.DOMMatrixReadOnly) ? new DOMMatrixReadOnly(t).m42 : 0;
+			var top = s.top - shift, bottom = s.bottom - shift;
 			var rows = document.querySelectorAll('#bespoke-customiser-root .screen.active > .nav-row');
 			for (var i = 0; i < rows.length; i++) {
 				var r = rows[i].getBoundingClientRect();
-				if (r.height && r.bottom > strip && r.top < window.innerHeight) { tuck = true; break; }
+				if (r.height && r.bottom > top && r.top < bottom && r.right > s.left && r.left < s.right) { tuck = true; break; }
 			}
 		}
 		document.body.classList.toggle('bespoke-ls-tucked', tuck);
