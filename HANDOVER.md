@@ -1485,8 +1485,21 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   (git archive of HEAD: main file, assets, includes, templates). SiteGround's
   daily backups cover live's files and database too; GitHub has every version.
 
-**Still to do:** orphan badge/preview cleanup and Google Fonts from §6.30;
-translation on live (TranslatePress); check Meta tracking in Events Manager.
+- **Fonts served from the plugin (`assets/fonts/`, `customiser-global-fonts.php`):**
+  Anton was the only font reaching Google (every page). Inter and JetBrains
+  Mono had NEVER loaded for customers: the page CSS `@import`s sat below
+  `:root{}` (ignored) and customiser.html's `<link>` is dropped when
+  customiser-frontend.php prints only its styles and body — customers saw
+  system fonts. Nick's PC has Inter installed, so it looked right to him.
+  Now all three are declared inline in <head> (latin + latin-ext woff2 from
+  Google, OFL; Inter/JetBrains Mono variable), Latin Anton preloaded. Elementor
+  (Roboto) and Astra (Montserrat, Racing Sans One) already serve locally. Left:
+  the launch holding page still links Google; Poptin's script loads on every
+  page but its account answers "Client restricted"; the contact page's Google
+  Map isn't held back by Complianz.
+
+**Still to do:** orphan badge/preview cleanup (report first); translation on
+live (TranslatePress); check Meta tracking in Events Manager.
 
 ## 7. Tooling notes (for you, on the new machine)
 
