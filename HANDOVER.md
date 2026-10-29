@@ -1524,9 +1524,21 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   (protege-tibias-personnalises, brassards-de-capitaine-personnalises,
   drapeaux-de-corner-personnalises, fanion-de-football-personnalise, …). The 9 blog
   articles are EXCLUDED from French (machine translation of long text stayed
-  ungrammatical even with the Glossary). Duplicate product "Personalised Player
-  Cards" 3356 makes the French slug end in -2. Plugin 1.4.1 (no "inc. VAT"), 1.4.2
+  ungrammatical even with the Glossary). "Personalised Player Cards" 3356 is the
+  Small variation of 3352, not a duplicate; 3352's French slug is now the clean
+  cartes-de-joueur-personnalisees. Plugin 1.4.1 (no "inc. VAT"), 1.4.2
   (step name in Next button), 1.4.0 duties fee, 1.3.0 Facebook consent hold.
+- **1.4.3 — product pages cut off on phones.** customiser-frontend.php prints
+  customiser.html's head `<style>` blocks into the page verbatim, so ANY bare
+  `body` rule in customiser.html styles the whole site. Its standalone-preview
+  `body{display:flex;justify-content:center;padding:20px}` turned the site's body
+  into a flex box: #page shrink-wrapped to 480px on a 412px phone. Both body rules
+  are now `body.bespoke-customiser-standalone` (the class is on customiser.html's
+  own body tag, never printed). Never write `<body` inside a comment in
+  customiser.html: the plugin takes the body content from the first `<body`.
+  Same release: on phones the TranslatePress floating language button slides
+  out of the way while the active step's button row is in the bottom strip
+  (`bespoke_customiser_print_switcher_dodge()` in customiser-i18n.php).
 
 **Still to do:** orphan badge/preview cleanup (report first); translation on
 live (TranslatePress); the contact-page Google Map behind a "Show map" button
