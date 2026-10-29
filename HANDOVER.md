@@ -1412,12 +1412,36 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   add its sitemap rules. Fix: re-save Settings → Permalinks. (Next launch:
   flush rewrite rules in a normal admin request after deactivating plugins.)
 
-**Still to do after launch:** homepage water-bottles box links to a 404
-(Nick's call to leave it, now worth removing on live); switch off Custom
-Code "FPD Inside/Outside Button Fix" on live; Clear the Launch page and
-delete the launch JSONs from the NAS/Downloads (they hold every page);
-protect or delete staging (copy of customer accounts); translated-label
-innerHTML, CSP and orphan-upload cleanup from §6.30.
+**Same day, after opening:**
+- Permalinks re-saved → sitemaps back. Launch page cleared. Custom Code "FPD
+  Inside/Outside Button Fix" switched off (double-sided armbands checked: no
+  errors). Nick keeps the launch JSONs (only public page content in them).
+- Water-bottles box left on the homepage: the product comes back soon — give
+  it the slug `personalised-bottles` or relink the box.
+- **Staging is gone.** Archived first to the NAS, `…\BEspoke Customiser\OLD
+  STAGING SITE\`: `staging-wp-content-2026-10-29.zip` (12.4 GB, 102,492
+  files, 8.8 GB of it old FPD customer uploads) and `dbnkedx3iwu0sx.sql`
+  (290 MB, 157 tables, siteurl staging2) — both checked complete; they hold
+  customer data. Then Destroyed in Site Tools (its label read
+  "staging.bespokesport.uk"; the site was staging2). Live loaded nothing from
+  staging (123 pages + 140 CSS/JS checked first). **To try a change now, make
+  a fresh staging copy of live (WordPress → Staging → Create) and destroy it
+  after** — and still never Full/Custom Deploy.
+- **Canonicals:** 27 pre-designed armbands on live carried a Rank Math
+  Canonical URL of `https://bespokesport.uk/pride-captains-armband/` (copied
+  when they were duplicated from Pride, long before launch — the launch never
+  writes canonicals), so Rank Math left them out of the sitemap. Nick cleared
+  them by hand; the product sitemap went 77 → 103. The Football Legends mug
+  (5494) is a shop tile that redirects to `/custom-shirt-mugs/`, so its
+  canonical there is right.
+- **Homepage cards (`bespoke-homepage.css`):** on phones the title now scales
+  with its card so PERSONALISED / GAMECHANGER never split mid-word; the
+  "Uncategorised" label is hidden on the three shop tiles (Player of the
+  Match Trophy 3413 and Double-Sided Armbands 4885 had Uncategorised as well
+  as BEspoke — untick it, or their BEspoke label hides too).
+
+**Still to do:** translated-label innerHTML, CSP and orphan-upload cleanup
+from §6.30.
 
 ## 7. Tooling notes (for you, on the new machine)
 
