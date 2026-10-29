@@ -157,6 +157,16 @@ body .elementor-element-d5d3fd2 .elementor-heading-title.elementor-size-xl,
 	font-family: 'Inter', sans-serif !important;
 	margin: 0 !important;
 }
+/* Shop tiles (pre-designed armbands, awareness tags, Football Legends mug) have
+   no category, so Astra labels them "Uncategorised". Giving them a real one
+   would list each tile inside its own landing page (those grids pull by
+   category), so hide the label instead. The label is plain text, so this
+   keys off the card's class: keep Uncategorised off any product that has
+   another category, or its real label hides too (29 Oct 2026). */
+.elementor-element-c9cefc7 ul.products li.product.product_cat-uncategorised .ast-woo-product-category,
+.bs-home-product-grid ul.products li.product.product_cat-uncategorised .ast-woo-product-category {
+	display: none !important;
+}
 .elementor-element-c9cefc7 ul.products li.product h2,
 .elementor-element-c9cefc7 ul.products li.product .woocommerce-loop-product__title,
 .bs-home-product-grid ul.products li.product h2,
