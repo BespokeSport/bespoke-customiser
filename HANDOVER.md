@@ -1445,6 +1445,19 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   Match Trophy 3413 and Double-Sided Armbands 4885 had Uncategorised as well
   as BEspoke — untick it, or their BEspoke label hides too).
 
+- **Product data for Google (`includes/customiser-schema.php`, live 29 Oct):**
+  Search Console's Merchant listings flagged all 58 products for missing
+  brand, shippingDetails and hasMerchantReturnPolicy (plus validFrom, left
+  alone). A `rank_math/json_ld` filter now adds brand "BEspoke Sport"; the
+  cheapest UK rate a logged-out visitor pays (worked out from the shipping
+  zones — £2.85 / £4.85 / £6.95 by class — cached per product until the
+  shipping settings or the product change; never while logged in, because
+  the UK zone holds Nick's test-only Flat rate); 3–5 working days to make
+  and 2–3 to arrive (really 1–3; Nick quotes 2–3 to be safe); returns not
+  permitted. Tested on Playground with Rank Math (needs
+  `rank_math_is_configured` or it prints nothing) and checked on 8 live
+  products. Nick then asks Google to Validate fix on each warning.
+
 **Still to do:** translated-label innerHTML, CSP and orphan-upload cleanup
 from §6.30.
 
