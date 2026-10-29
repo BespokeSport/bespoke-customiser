@@ -1498,6 +1498,20 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   page but its account answers "Client restricted"; the contact page's Google
   Map isn't held back by Complianz.
 
+- **Translation (TranslatePress on live, 29 Oct):** free + Personal, licence active,
+  AI words topped up. French added with Active OFF (admins only), floating switcher
+  off, brand strings excluded from auto, `.bcp-fs-name`/`.bcp-fs-current` (font
+  names) excluded from translation, whole site translated (no path limits). First
+  French pass: basket/checkout/prices fine (sizes are sent from JS state, never
+  DOM text); AI got product nouns wrong (Shin Pads → "Chaussettes", armbands →
+  "bracelets", From → "D'après") — Nick fixes those in the Translation Editor.
+  Plugin text that TranslatePress can't reach was made translatable (commit
+  cc0e2f2): CSS `content` labels (Step, basket eyebrow), missing i18n keys, and
+  `translation-block` on hero headlines so a <span> doesn't split the sentence.
+  WooCommerce's own strings need its French language pack (Updates → Update
+  Translations). Before going live: Activate French, switcher on, crawl every
+  /fr/ URL twice to translate + cache, then GSC.
+
 **Still to do:** orphan badge/preview cleanup (report first); translation on
 live (TranslatePress); the contact-page Google Map behind a "Show map" button
 (next release); Nick removes the Poptin plugin.
