@@ -1458,8 +1458,35 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   `rank_math_is_configured` or it prints nothing) and checked on 8 live
   products. Nick then asks Google to Validate fix on each warning.
 
-**Still to do:** translated-label innerHTML, CSP and orphan-upload cleanup
-from §6.30.
+- **Club name at checkout (`includes/customiser-checkout.php`):** Nick wants
+  the club on every badge order, to find a sharper badge when an upload is
+  poor. The only place was WooCommerce's "Company name (optional)" (snippet
+  #5's rename to "Club Name" was never active), and most left it empty. Now
+  a required **Club name** field (billing, priority 25 — after last name)
+  appears only when a basket line has `badge.url` anywhere in its
+  customisation (outside, inside face, left running tag; not `badge2`).
+  WooCommerce saves it as order meta `_billing_club` (and customer meta
+  `billing_club`, so it prefills); shown under the billing address on the
+  order screen and in the order emails. Classic checkout (live is classic —
+  checked). Note `WC_Checkout` caches its fields per request: tests must
+  reset `fields` between baskets. 20/20 on Playground.
+- **Starter CSP** (main plugin file, `send_headers`): `object-src 'none';
+  base-uri 'self'; frame-ancestors 'self'; upgrade-insecure-requests` —
+  nothing that can block scripts/styles/fonts/payment frames. Live pages
+  checked for <object>/<embed>/<base>/http:// assets first: none.
+- **Translated labels:** `bespokeT()` strips `<` and `>` from translations
+  (not from the English); callers building HTML were the face tabs, tag
+  toggle, colour zone and boot size row; attribute callers use setAttribute.
+- **Custom Code on live: nothing prints.** Checked 11 pages + every combined
+  CSS file: no Simple Custom CSS and JS output at all; the 66xx entries in
+  `custom-css-js/` only ever existed on staging, and 4910 (FPD fix) is off.
+  The other inline 28px homepage title rule is `bespoke-brand-base.css`.
+- **Plugin backup** on the NAS: `bespoke-customiser-plugin-2026-10-29.zip`
+  (git archive of HEAD: main file, assets, includes, templates). SiteGround's
+  daily backups cover live's files and database too; GitHub has every version.
+
+**Still to do:** orphan badge/preview cleanup and Google Fonts from §6.30;
+translation on live (TranslatePress); check Meta tracking in Events Manager.
 
 ## 7. Tooling notes (for you, on the new machine)
 
