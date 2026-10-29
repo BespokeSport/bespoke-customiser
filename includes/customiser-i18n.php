@@ -27,14 +27,29 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * English wording => its translation for the current language.
- *
- * Strings a translation hasn't changed are dropped, so the page only carries
- * what it actually needs and the script's own English stands in for the rest.
+ * English wording => its translation for the current language, only the
+ * strings a translation actually changed (the script's own English stands in
+ * for the rest).
  *
  * @return array<string,string>
  */
 function bespoke_customiser_ui_strings() {
+	return array_filter(
+		bespoke_customiser_ui_strings_all(),
+		function ( $translated, $english ) {
+			return is_string( $translated ) && $translated !== $english && $translated !== '';
+		},
+		ARRAY_FILTER_USE_BOTH
+	);
+}
+
+/**
+ * Every customiser string: English => __() of it (the English itself when
+ * there's no translation yet).
+ *
+ * @return array<string,string>
+ */
+function bespoke_customiser_ui_strings_all() {
 	$strings = [
 
 		// ── Badge step: the Left / Right badge cards ──────────────────────
@@ -247,26 +262,47 @@ function bespoke_customiser_ui_strings() {
 			=> __( 'Your badge would be wider than %dmm at %dmm tall. Upload a squarer version, or untick the badge sticker.', 'bespoke-customiser' ),
 	];
 
-	// Only what a translation actually changed.
-	return array_filter(
-		$strings,
-		function ( $translated, $english ) {
-			return is_string( $translated ) && $translated !== $english && $translated !== '';
-		},
-		ARRAY_FILTER_USE_BOTH
-	);
+	return $strings;
 }
 
 /**
  * Hand the translated wording to the page, before customiser.html's script
  * runs, as window.BESPOKE_I18N. Prints nothing when the page is in English.
+ *
+ * Two routes, because TranslatePress only machine-translates wording it
+ * finds in the page's HTML — a __() string that appears only inside a
+ * <script> is never sent for automatic translation (found on the first
+ * French pass, 29 Oct 2026: "Step", "Add to basket" stayed English):
+ *
+ *   1. window.BESPOKE_I18N from __(), for strings already translated.
+ *   2. Every string again as hidden page text (#bespoke-i18n-src), which
+ *      TranslatePress does translate, automatically or in its editor. The
+ *      script beside it reads each span back by position against the
+ *      English list and fills in whatever route 1 didn't have.
  */
 function bespoke_customiser_print_ui_strings() {
-	$map = bespoke_customiser_ui_strings();
-	if ( empty( $map ) ) {
+	$lang = isset( $GLOBALS['TRP_LANGUAGE'] ) ? (string) $GLOBALS['TRP_LANGUAGE'] : determine_locale();
+	if ( 0 === strpos( strtolower( $lang ), 'en' ) ) {
 		return;
 	}
-	echo '<script id="bespoke-customiser-i18n">window.BESPOKE_I18N = '
-		. wp_json_encode( $map, JSON_UNESCAPED_UNICODE )
-		. ";</script>\n";
+	$all = bespoke_customiser_ui_strings_all();
+	$map = array_filter(
+		$all,
+		function ( $translated, $english ) {
+			return is_string( $translated ) && $translated !== $english && $translated !== '';
+		},
+		ARRAY_FILTER_USE_BOTH
+	);
+
+	echo '<div id="bespoke-i18n-src" hidden aria-hidden="true" style="display:none">';
+	foreach ( $all as $translated ) {
+		echo '<span>' . esc_html( $translated ) . '</span>';
+	}
+	echo "</div>\n";
+	echo '<script id="bespoke-customiser-i18n">(function(){'
+		. 'var m=' . wp_json_encode( (object) $map, JSON_UNESCAPED_UNICODE ) . ',k=' . wp_json_encode( array_keys( $all ), JSON_UNESCAPED_UNICODE ) . ','
+		. 's=document.querySelectorAll("#bespoke-i18n-src > span");'
+		. 'for(var i=0;i<k.length&&i<s.length;i++){var t=s[i].textContent.trim();if(t&&t!==k[i]&&!m[k[i]]){m[k[i]]=t;}}'
+		. 'window.BESPOKE_I18N=m;})();'
+		. "</script>\n";
 }
