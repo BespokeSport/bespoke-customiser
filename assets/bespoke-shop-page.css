@@ -37,7 +37,9 @@
   --bs-font-mono:  'JetBrains Mono', SFMono-Regular, ui-monospace, monospace;
 }
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+/* Inter and JetBrains Mono are declared on every page from the plugin's own
+   files (includes/customiser-global-fonts.php, 29 Oct 2026). The Google
+   @import that sat here was below other rules, so browsers ignored it. */
 
 
 /* --------------------------------------------------------------------------
