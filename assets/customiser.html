@@ -118,7 +118,7 @@ body{font-family:"Inter",system-ui,sans-serif;background:#0D0D0D;display:flex;ju
 }
 /* Step numbers. Driven by a data attribute rather than the tab text, which
    other code rewrites on every rebuild. */
-.sl[data-step-no]::before{content:"Step " attr(data-step-no);display:block;font-size:9px;letter-spacing:.08em;color:#6A6A66;margin-bottom:3px;font-weight:600;}
+.sl[data-step-no]::before{content:var(--bcp-step-word,"Step") " " attr(data-step-no);display:block;font-size:9px;letter-spacing:.08em;color:#6A6A66;margin-bottom:3px;font-weight:600;}
 .sl.active[data-step-no]::before{color:#5DCAA5;}
 .screen.active{display:block;}
 .preview-box{background:#1a1a1a;border-radius:14px;padding:10px;margin-bottom:8px;}
@@ -1665,6 +1665,9 @@ function bespokeT(text){
   }
   return out;
 }
+// The "Step" in "Step 1…5" above each tab is drawn by CSS, which
+// TranslatePress can't reach; hand CSS the translated word instead.
+try { document.documentElement.style.setProperty('--bcp-step-word', JSON.stringify(String(bespokeT('Step')))); } catch (e) {}
 var BG_INNER_TEMPLATE = '';
 
 

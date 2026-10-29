@@ -158,10 +158,13 @@ function bespoke_shop_render_eyebrow() {
 	if ( $eyebrow === '' ) {
 		return;
 	}
-	// The CSS keys the ::before pseudo-element off the H1; this real
-	// <p> stays hidden visually (the CSS still draws the eyebrow) but
-	// is read aloud by screen readers and indexed by Google.
-	echo '<p class="bs-eyebrow screen-reader-text" aria-hidden="false">' . esc_html( $eyebrow ) . '</p>';
+	// This real <p> stays hidden visually but is read aloud by screen
+	// readers and indexed by Google. The CSS draws the visible eyebrow on
+	// the H1's ::before from data-bs-eyebrow, which the script copies from
+	// this <p> — so a TranslatePress translation of the <p> shows up too
+	// (CSS content text can't be translated; 29 Oct 2026).
+	echo '<p class="bs-eyebrow screen-reader-text" aria-hidden="false" id="bs-shop-eyebrow">' . esc_html( $eyebrow ) . '</p>';
+	echo '<script>document.addEventListener("DOMContentLoaded",function(){var p=document.getElementById("bs-shop-eyebrow"),t=document.querySelector(".woocommerce-products-header__title, .ast-archive-title");if(p&&t){t.setAttribute("data-bs-eyebrow",p.textContent.trim());}});</script>';
 }
 
 /* -------------------------------------------------------------------------

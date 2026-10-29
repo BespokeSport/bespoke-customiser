@@ -86,3 +86,19 @@ nav.elementor-nav-menu--dropdown.elementor-nav-menu__container {
 .elementor-menu-toggle {
   color: var(--bs-mint) !important;
 }
+
+
+/* --------------------------------------------------------------------------
+   "UNCATEGORISED" LABEL ON PRODUCT CARDS  (29 Oct 2026)
+   --------------------------------------------------------------------------
+   The shop tiles (pre-designed armbands, awareness running tags, Football
+   Legends mug) have no category, so Astra labels them "Uncategorised"
+   ("Non classé" in French). Giving them a real one would list each tile
+   inside its own landing page (those grids pull by category), so hide the
+   label on every product grid — homepage, shop and category pages. The
+   label is plain text, so this keys off the card's class: keep
+   Uncategorised off any product that has another category, or its real
+   label hides too. */
+ul.products li.product.product_cat-uncategorised .ast-woo-product-category {
+  display: none !important;
+}

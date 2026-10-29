@@ -101,6 +101,10 @@ function bespoke_customiser_ui_strings() {
 		'Click a design to select'          => __( 'Click a design to select', 'bespoke-customiser' ),
 		'Use colour pickers to customise'   => __( 'Use colour pickers to customise', 'bespoke-customiser' ),
 		'Review your order'                 => __( 'Review your order', 'bespoke-customiser' ),
+		'Add to basket'                     => __( 'Add to basket', 'bespoke-customiser' ),
+		'Upload badge or photo'             => __( 'Upload badge or photo', 'bespoke-customiser' ),
+		// The small "Step 1…5" above each tab name (CSS reads it from --bcp-step-word).
+		'Step'                              => __( 'Step', 'bespoke-customiser' ),
 
 		// ── The button that moves to the next step ────────────────────────
 		'Review my design →'                => __( 'Review my design →', 'bespoke-customiser' ),

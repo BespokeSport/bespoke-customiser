@@ -128,10 +128,11 @@ body.woocommerce.archive .page-title {
   margin: 0 !important;
 }
 
-/* Mint eyebrow above the title */
-body.woocommerce.archive .woocommerce-products-header__title::before,
-body.woocommerce.archive .ast-archive-title::before {
-  content: 'Shop · Everything personalised';
+/* Mint eyebrow above the title. The words come from the page
+   (customiser-shop.php copies them onto the title), so they translate. */
+body.woocommerce.archive .woocommerce-products-header__title[data-bs-eyebrow]::before,
+body.woocommerce.archive .ast-archive-title[data-bs-eyebrow]::before {
+  content: attr(data-bs-eyebrow);
   display: block;
   font-family: var(--bs-font-mono);
   font-size: 11px;

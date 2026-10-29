@@ -245,9 +245,13 @@ function bespoke_hero_world_shortcode( $atts ) {
           <div class="bs-world-eyebrow"><?php echo esc_html( $atts['eyebrow'] ); ?></div>
           <?php foreach ( $products as $i => $p ) : ?>
             <div class="bs-world-card" data-card="<?php echo (int) $i; ?>">
-              <h2><?php echo wp_kses( $p['title'], [ 'span' => [], 'br' => [] ] ); ?></h2>
+              <?php /* translation-block: TranslatePress translates the whole headline
+                 (and "FROM £10") as one sentence. Without it the <span> split
+                 "Lead in / your / colours." into three, and the French came out
+                 in the wrong order (29 Oct 2026). */ ?>
+              <h2 class="translation-block"><?php echo wp_kses( $p['title'], [ 'span' => [], 'br' => [] ] ); ?></h2>
               <p><?php echo wp_kses_post( $p['body'] ); ?></p>
-              <div class="bs-world-price">FROM <b><?php echo esc_html( $p['price'] ); ?></b></div>
+              <div class="bs-world-price translation-block">FROM <b><?php echo esc_html( $p['price'] ); ?></b></div>
               <a class="bs-world-btn" href="<?php echo esc_url( $p['url'] ); ?>">
                 <?php echo esc_html( $p['cta'] ); ?>
               </a>

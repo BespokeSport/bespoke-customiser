@@ -56,6 +56,18 @@ function bespoke_cart_body_class( $classes ) {
 }
 
 /* -------------------------------------------------------------------------
+ * 2b. "Review your order" eyebrow above the page title. The CSS draws it
+ *     on the title's ::before from data-bs-eyebrow; the words live in
+ *     this hidden <p> so TranslatePress can translate them (CSS content
+ *     text can't be; 29 Oct 2026).
+ * --------------------------------------------------------------------- */
+add_action( 'woocommerce_before_cart', 'bespoke_cart_render_eyebrow', 1 );
+function bespoke_cart_render_eyebrow() {
+	echo '<p class="screen-reader-text" id="bs-cart-eyebrow">' . esc_html__( 'Review your order', 'bespoke-customiser' ) . '</p>';
+	echo '<script>document.addEventListener("DOMContentLoaded",function(){var p=document.getElementById("bs-cart-eyebrow"),t=document.querySelector("body.woocommerce-cart .entry-title");if(p&&t){t.setAttribute("data-bs-eyebrow",p.textContent.trim());}});</script>';
+}
+
+/* -------------------------------------------------------------------------
  * 3. Append a mint "Re-customise →" link under the product name on
  *    every customiser cart item, so the customer can hop straight
  *    back to the PDP to tweak the design. The link is rendered with

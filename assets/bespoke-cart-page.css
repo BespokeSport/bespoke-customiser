@@ -103,9 +103,10 @@ body.woocommerce-cart .page-title {
   color: #fff !important;
   margin: 0 0 32px !important;
 }
-/* Mono eyebrow above title (optional — inject via ::before on a wrapper) */
-body.woocommerce-cart .entry-title::before {
-  content: 'Review your order';
+/* Mono eyebrow above title. The words come from the page
+   (customiser-cart.php copies them onto the title), so they translate. */
+body.woocommerce-cart .entry-title[data-bs-eyebrow]::before {
+  content: attr(data-bs-eyebrow);
   display: block;
   font-family: var(--bs-font-mono);
   font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
