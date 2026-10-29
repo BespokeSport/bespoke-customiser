@@ -1546,6 +1546,22 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   overlaps the flag, wherever TranslatePress floats it (slides up if top, down if
   bottom). Test note: the in-app pane freezes CSS transitions, so read the
   end state with `transition:none`, not mid-animation values.
+- **French second clean-up (29 Oct, evening).** ~400 more French strings fixed by
+  hand (themed armbands were "Collier/Cravate/Bande", mugs "Cafetière/Bouilloire/
+  Moule", Bournemouth "Boulogne", running tags "Chapeaux/Chants", MS as "SLA") and
+  100 French slugs rewritten (`brassard-de-capitaine-*`, `mug-inspire-*`,
+  `etiquettes-de-course-*`). TranslatePress keeps ONE slug translation per English
+  slug, so a page and a product sharing a slug share the French one too.
+- **Product pages were never cached** (English and French): an unused "Recently
+  Viewed Products" widget in Astra's hidden "WooCommerce Sidebar" made WooCommerce
+  set `woocommerce_recently_viewed` on every product view → SiteGround
+  `SKIP_CACHE_SET_COOKIE`. Nick deleted the widget; product pages now HIT (~0.1 s).
+- **Rank Math "site URL has changed" notice is a false alarm**: it is raised during
+  French page loads, where TranslatePress makes `home_url()` end in `/fr`. Never
+  click its reconnect (it would register the licence to `/fr`); dismissing it
+  stops the check for good.
+- Basket/checkout/account (1190/1191/1192) excluded from Rank Math's sitemap;
+  Speed Optimizer lazy load off (Smush does it).
 
 **Still to do:** orphan badge/preview cleanup (report first); translation on
 live (TranslatePress); the contact-page Google Map behind a "Show map" button
