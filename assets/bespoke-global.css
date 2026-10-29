@@ -102,3 +102,19 @@ nav.elementor-nav-menu--dropdown.elementor-nav-menu__container {
 ul.products li.product.product_cat-uncategorised .ast-woo-product-category {
   display: none !important;
 }
+
+
+/* --------------------------------------------------------------------------
+   LANGUAGE FLAG ON PHONES  (29 Oct 2026)
+   --------------------------------------------------------------------------
+   TranslatePress floats the flag at the top, 10% in from the left, which on
+   a phone puts it right against the logo. On phones it sits in the top-left
+   corner instead, with only its inside corner rounded so it reads as a tab
+   tucked into the corner (Nick). Desktop keeps TranslatePress's own position
+   (Settings → Language Switcher). */
+@media (max-width: 767px) {
+  .trp-floating-switcher.trp-switcher-position-top {
+    left: 0 !important;
+    border-radius: 0 0 16px 0 !important;
+  }
+}
