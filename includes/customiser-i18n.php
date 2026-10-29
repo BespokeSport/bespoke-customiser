@@ -105,6 +105,12 @@ function bespoke_customiser_ui_strings_all() {
 		// ── The steps themselves ──────────────────────────────────────────
 		'Badge'                             => __( 'Badge', 'bespoke-customiser' ),
 		'Name'                              => __( 'Name', 'bespoke-customiser' ),
+		// Step names the Next button puts into "Next: add %s →".
+		'Text'                              => __( 'Text', 'bespoke-customiser' ),
+		'Bottom text'                       => __( 'Bottom text', 'bespoke-customiser' ),
+		'Top text'                          => __( 'Top text', 'bespoke-customiser' ),
+		'Flag'                              => __( 'Flag', 'bespoke-customiser' ),
+		'Details'                           => __( 'Details', 'bespoke-customiser' ),
 		'Number'                            => __( 'Number', 'bespoke-customiser' ),
 		'Design'                            => __( 'Design', 'bespoke-customiser' ),
 		'Colours'                           => __( 'Colours', 'bespoke-customiser' ),

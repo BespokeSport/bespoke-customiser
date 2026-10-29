@@ -7123,8 +7123,9 @@ function applyStepConfig(){
     // is for the workshop, not the customer. The order still carries all of
     // it. So the last step's Next buys, rather than leading somewhere else.
     if (target === 5) return bespokeT('Add to basket');
-    if (target === 1) return bespokeT('Next: add %s →', String(_L.tabName   || 'text').toLowerCase());
-    if (target === 2) return bespokeT('Next: add %s →', String(_L.tabNumber || 'number').toLowerCase());
+    // The step name goes through bespokeT too: in French it read 'Suivant : ajouter text →' (29 Oct 2026).
+    if (target === 1) return bespokeT('Next: add %s →', String(bespokeT(_L.tabName   || 'Text')).toLowerCase());
+    if (target === 2) return bespokeT('Next: add %s →', String(bespokeT(_L.tabNumber || 'Number')).toLowerCase());
     if (target === 3) return bespokeT('Next: choose design →');
     if (target === 4) return bespokeT('Next: choose colours →');
     return bespokeT('Next →');
