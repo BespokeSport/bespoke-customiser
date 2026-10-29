@@ -1431,7 +1431,12 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   Canonical URL of `https://bespokesport.uk/pride-captains-armband/` (copied
   when they were duplicated from Pride, long before launch — the launch never
   writes canonicals), so Rank Math left them out of the sitemap. Nick cleared
-  them by hand; the product sitemap went 77 → 103. The Football Legends mug
+  them by hand; the product sitemap went 77 → 103. World Autism Day (5166)
+  still didn't list: its Catalog visibility was "Search results only" (from
+  staging, by mistake), which also kept it off the pre-designed armbands page.
+  Set to Shop and search → 104 products, all 29 themed armbands on the page.
+  Only the three shop tiles stay out of the product sitemap, which is right:
+  their landing pages are in page-sitemap.xml. The Football Legends mug
   (5494) is a shop tile that redirects to `/custom-shirt-mugs/`, so its
   canonical there is right.
 - **Homepage cards (`bespoke-homepage.css`):** on phones the title now scales
