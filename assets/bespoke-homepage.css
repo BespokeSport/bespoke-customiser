@@ -254,7 +254,7 @@ body .elementor-element-d5d3fd2 .elementor-heading-title.elementor-size-xl,
 }
 
 /* --------------------------------------------------------------------------
-   Card titles on phones — whole words only (Nick, 30 Oct 2026)
+   Card titles on phones — whole words only (Nick, 29 Oct 2026)
    At 28px the 2-up cards leave ~110–140px for the title, so PERSONALISED and
    GAMECHANGER (the longest words, 5.2em and 5.35em in Anton) split mid-word.
    The title now scales with its own card: (card width − 24px each side) ÷ 5.5,
