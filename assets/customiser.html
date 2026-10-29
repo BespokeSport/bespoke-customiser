@@ -6,7 +6,12 @@
 <title>BEspoke Sport Customiser</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
-body{font-family:"Inter",system-ui,sans-serif;background:#0D0D0D;display:flex;justify-content:center;padding:20px;}
+/* Standalone preview only (this file opened on its own). The class sits on
+   this file's own body tag, which the plugin never prints, so on a product
+   page these rules match nothing. Unscoped, they made the shop's body a flex
+   box on phones: the page shrink-wrapped to its widest content and was cut
+   off at both sides (29 Oct 2026). */
+body.bespoke-customiser-standalone{font-family:"Inter",system-ui,sans-serif;background:#0D0D0D;display:flex;justify-content:center;padding:20px;}
 /* While the boot sticker chooser is open the frame carries .bcp-choosing.
    Everything below keys off that one class, so the chooser cannot be undone
    by whatever runs next — applyStepConfig() rewrites the screens on every
@@ -356,7 +361,7 @@ body{font-family:"Inter",system-ui,sans-serif;background:#0D0D0D;display:flex;ju
 }
 
 @media (min-width: 768px) {
-  body { padding: 0; min-height: 100vh; background: #0D0D0D; }
+  body.bespoke-customiser-standalone { padding: 0; min-height: 100vh; background: #0D0D0D; }
 
   .frame {
     max-width: 100%;
@@ -966,7 +971,7 @@ body{font-family:"Inter",system-ui,sans-serif;background:#0D0D0D;display:flex;ju
 @media (prefers-reduced-motion: reduce){.bcp-loading::before{animation:none;}}
 </style>
 </head>
-<body>
+<body class="bespoke-customiser-standalone">
 <!-- bcp-preinit is set HERE, in the markup, not by script.
 
      The browser paints this panel while it is still parsing the rest of

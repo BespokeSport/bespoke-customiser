@@ -312,3 +312,55 @@ function bespoke_customiser_print_ui_strings() {
 		. 'window.BESPOKE_I18N=m;})();'
 		. "</script>\n";
 }
+
+/**
+ * Keep TranslatePress's floating language button off the customiser's
+ * buttons on phones. It sits fixed at the bottom right of the screen, so as
+ * the customer scrolls, the active step's button row (price, Add to basket,
+ * Back / Next) passes underneath it (Nick, 29 Oct 2026). While that row is in
+ * the bottom strip of the screen the button slides down out of sight, and it
+ * comes back once the row has moved on. Every language, English included.
+ */
+function bespoke_customiser_print_switcher_dodge() {
+	?>
+<style id="bespoke-ls-dodge">
+@media (max-width: 767px) {
+	.trp-floating-switcher { transition: transform .2s ease, opacity .2s ease; }
+	body.bespoke-ls-tucked .trp-floating-switcher { transform: translateY(120%); opacity: 0; pointer-events: none; }
+}
+</style>
+<script id="bespoke-ls-dodge-js">
+(function () {
+	var phone = window.matchMedia('(max-width: 767px)');
+	var queued = false;
+	function check() {
+		queued = false;
+		var sw = document.querySelector('.trp-floating-switcher');
+		if (!sw) return;
+		var tuck = false;
+		if (phone.matches) {
+			var strip = window.innerHeight - (sw.offsetHeight || 54) - 12;
+			var rows = document.querySelectorAll('#bespoke-customiser-root .screen.active > .nav-row');
+			for (var i = 0; i < rows.length; i++) {
+				var r = rows[i].getBoundingClientRect();
+				if (r.height && r.bottom > strip && r.top < window.innerHeight) { tuck = true; break; }
+			}
+		}
+		document.body.classList.toggle('bespoke-ls-tucked', tuck);
+	}
+	function soon() {
+		if (!queued) { queued = true; window.requestAnimationFrame(check); }
+	}
+	window.addEventListener('scroll', soon, { passive: true });
+	window.addEventListener('resize', soon);
+	// Changing step swaps which button row is showing.
+	document.addEventListener('click', function () { setTimeout(soon, 60); }, true);
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', soon);
+	} else {
+		soon();
+	}
+})();
+</script>
+	<?php
+}
