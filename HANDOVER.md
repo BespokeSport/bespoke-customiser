@@ -1512,6 +1512,22 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   Translations). Before going live: Activate French, switcher on, crawl every
   /fr/ URL twice to translate + cache, then GSC.
 
+- **French clean-up (29 Oct, Nick approved, done in wp-admin via TranslatePress's own
+  tools):** 27 Glossary terms (armband→brassard, shin pads→protège-tibias, grip
+  socks→chaussettes antidérapantes, shirt→maillot, Man of the Match→Homme du match,
+  The Locker Room→Le Vestiaire, grassroots→amateur …); ~700 strings fixed with the
+  Glossary "replace in dictionary" tool (whole phrases, so gender agreement comes
+  along); single labels saved through the editor API (From→À partir de, hero
+  "À partir de <b>10 £</b>", Skip for now, First Class). AI howlers worth knowing:
+  "soutien-gorge" (bra) for support/shin pads, protège-cheveux, prothèses de cheville,
+  golf, antistatique. Product slugs that were built from bad translations fixed
+  (protege-tibias-personnalises, brassards-de-capitaine-personnalises,
+  drapeaux-de-corner-personnalises, fanion-de-football-personnalise, …). The 9 blog
+  articles are EXCLUDED from French (machine translation of long text stayed
+  ungrammatical even with the Glossary). Duplicate product "Personalised Player
+  Cards" 3356 makes the French slug end in -2. Plugin 1.4.1 (no "inc. VAT"), 1.4.2
+  (step name in Next button), 1.4.0 duties fee, 1.3.0 Facebook consent hold.
+
 **Still to do:** orphan badge/preview cleanup (report first); translation on
 live (TranslatePress); the contact-page Google Map behind a "Show map" button
 (next release); Nick removes the Poptin plugin.
