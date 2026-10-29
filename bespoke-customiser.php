@@ -61,6 +61,7 @@ add_action( 'plugins_loaded', function() {
         'customiser-homepage.php',      // Homepage hero + product range grid styling
         'customiser-hero-world.php',    // [bespoke_hero_world] scroll-driven rotating world hero
         'customiser-fpd-archive.php',   // makes historic Fancy Product Designer orders readable
+        'customiser-schema.php',        // brand, UK postage and returns in the product data Google reads
     ];
 
     $missing = [];
