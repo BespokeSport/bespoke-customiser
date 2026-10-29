@@ -521,6 +521,10 @@ add_shortcode( 'bespoke_price_suffix', function( $atts ) {
     $pid = bespoke_pdp_get_product_id( $atts );
     if ( ! $pid ) return '';
     $value = get_post_meta( $pid, '_bespoke_price_suffix', true );
+    // BEspoke isn't VAT-registered (Nick, 29 Oct 2026), so "· inc. VAT" comes
+    // off every caption ("Per pair · inc. VAT" → "Per pair"). The saved
+    // wording is left as it is; if the shop ever registers, delete this line.
+    $value = trim( preg_replace( '/\s*[·•|,\-–—]?\s*inc(?:l(?:uding)?)?\.?\s*VAT\b\.?/iu', '', (string) $value ) );
     if ( ! $value ) return '';
     return '<div class="bs-price-suffix">' . esc_html( $value ) . '</div>';
 } );
