@@ -253,6 +253,29 @@ body .elementor-element-d5d3fd2 .elementor-heading-title.elementor-size-xl,
   }
 }
 
+/* --------------------------------------------------------------------------
+   Card titles on phones — whole words only (Nick, 30 Oct 2026)
+   At 28px the 2-up cards leave ~110–140px for the title, so PERSONALISED and
+   GAMECHANGER (the longest words, 5.2em and 5.35em in Anton) split mid-word.
+   The title now scales with its own card: (card width − 24px each side) ÷ 5.5,
+   never above 28px. Measured on live: 320px phone 17px, 360px 21px, 412px
+   25.5px, 430px 27px, 760px 28px — every word whole at each. `body` lifts
+   these above the same 28px rule in Custom Code "Bespoke homepage styles".
+   22px is the fallback for browsers without container units. ------------- */
+@media (max-width: 767px) {
+  body .elementor-element-c9cefc7 ul.products li.product,
+  body .bs-home-product-grid ul.products li.product {
+    container-type: inline-size;
+  }
+  body .elementor-element-c9cefc7 ul.products li.product h2,
+  body .elementor-element-c9cefc7 ul.products li.product .woocommerce-loop-product__title,
+  body .bs-home-product-grid ul.products li.product h2,
+  body .bs-home-product-grid ul.products li.product .woocommerce-loop-product__title {
+    font-size: 22px !important;
+    font-size: min(28px, calc((100cqi - 48px) / 5.5)) !important;
+  }
+}
+
 
 /* ==========================================================================
    END · Bespoke Sport homepage styling
