@@ -921,6 +921,40 @@ function bespoke_render_customiser( $atts ) {
             // body in for the historical logic.
             function bcpProductBandScale(){ return 1.0; }
 
+            // Every preview on the page (one per step) gets its own copy of the
+            // layers, so each copy needs its own ids. Firefox resolves
+            // filter="url(#id)" to the FIRST match in the document, which is the
+            // copy in a hidden step, and it cannot use a filter inside a
+            // display:none subtree. It then paints the artwork untinted, so at
+            // phone size, where each step shows its own preview, no colour
+            // change ever appeared (Firefox on Android, 30 Oct 2026).
+            // idsFrom is whichever element holds the definitions: a clone of the
+            // layer itself, or the original layer for a mask image that only
+            // refers to them.
+            function bcpUniqueSvgIds(el, idsFrom, suffix){
+                var map = {};
+                idsFrom.querySelectorAll('[id]').forEach(function(n){ map[n.id] = n.id + suffix; });
+                var swapRefs = function(v){
+                    return v.replace(/url\(\s*["']?#([^"')\s]+)["']?\s*\)/g, function(all, id){
+                        return map[id] ? 'url(#' + map[id] + ')' : all;
+                    });
+                };
+                [el].concat(Array.from(el.querySelectorAll('*'))).forEach(function(n){
+                    if (n.id && map[n.id]) n.id = map[n.id];
+                    Array.from(n.attributes).forEach(function(a){
+                        if (a.name === 'id') return;
+                        if (a.value.indexOf('url(') !== -1) {
+                            n.setAttribute(a.name, swapRefs(a.value));
+                        } else if ((a.localName === 'href') && a.value.charAt(0) === '#' && map[a.value.slice(1)]) {
+                            a.value = '#' + map[a.value.slice(1)];
+                        }
+                    });
+                    if (n.tagName && n.tagName.toLowerCase() === 'style') {
+                        n.textContent = swapRefs(n.textContent);
+                    }
+                });
+            }
+
             function applyRegisteredDesignSVG(){
                 if (!window.S) return Promise.resolve();
                 var d = byId[window.S.design] || null;
@@ -1173,6 +1207,7 @@ function bespoke_render_customiser( $atts ) {
                                         // Vector pad base — clone with white fill.
                                         // Default luminance mask: white = show.
                                         var maskSvg = nestedSvg.cloneNode(true);
+                                        bcpUniqueSvgIds(maskSvg, maskSvg, '-g' + groupIdx + 'm');
                                         maskSvg.style.fill = '#fff';
                                         mask.appendChild(maskSvg);
                                     } else {
@@ -1181,6 +1216,7 @@ function bespoke_render_customiser( $atts ) {
                                         // outside the pad shape become invisible.
                                         mask.setAttribute('mask-type', 'alpha');
                                         var maskImg = rasterImg.cloneNode(true);
+                                        bcpUniqueSvgIds(maskImg, padBaseLayer, '-g' + groupIdx);
                                         mask.appendChild(maskImg);
                                     }
                                     defs.appendChild(mask);
@@ -1191,6 +1227,7 @@ function bespoke_render_customiser( $atts ) {
                             layers.forEach(function(l, i){
                                 if (!l) return;
                                 var cloned = l.cloneNode(true);
+                                bcpUniqueSvgIds(cloned, cloned, '-g' + groupIdx);
                                 // Apply pad mask to pattern layers (not to
                                 // background or pad-base itself).
                                 // Pattern layers are clipped to the pad

@@ -1569,6 +1569,13 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.4.7 — no colour changes on Firefox phones (live bug, 30 Oct).** The picker
+  moved and `S.bgColor` updated, but the armband never changed. Every preview got
+  a copy of the layers with the SAME tint filter ids. Firefox takes the first
+  `url(#id)` match in the document, which sat in a hidden step, and it cannot use
+  a filter inside `display:none`, so it painted the raw artwork. Desktop was fine
+  because its first match was showing. `bcpUniqueSvgIds()` now gives each copy its
+  own ids. Reproduced and proved in real Firefox 132 against the live page.
 - Basket/checkout/account (1190/1191/1192) excluded from Rank Math's sitemap;
   Speed Optimizer lazy load off (Smush does it).
 
