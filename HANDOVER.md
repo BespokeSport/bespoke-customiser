@@ -1569,6 +1569,15 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.4.8 — preview letters vanish on translated pages (live bug, 30 Oct).** TranslatePress's
+  `trp-translate-dom-changes.js` blanks any text that changes until `trp_get_translations_domchanges`
+  replies, so the name on the preview went blank for about 0.7s on every click and keystroke, and the
+  customer's typing went off for machine translation one letter at a time (S, SM, SMI…). Fixed with the
+  `trp_skip_selectors_from_dynamic_translation` filter in `customiser-i18n.php`: preview text, font and
+  design names, typed values on the review step, colour codes, and the desktop heading and hint. Do NOT
+  put `data-no-dynamic-translation` on the whole customiser root: tried it, and "Background", "Text size"
+  and others turn English because they still rely on TranslatePress. Design names now stay English
+  everywhere, like font names. Tile labels were being machine translated (Strike became "Streik").
 - **1.4.7 — no colour changes on Firefox phones (live bug, 30 Oct).** The picker
   moved and `S.bgColor` updated, but the armband never changed. Every preview got
   a copy of the layers with the SAME tint filter ids. Firefox takes the first

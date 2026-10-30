@@ -374,3 +374,53 @@ function bespoke_customiser_print_switcher_dodge() {
 </script>
 	<?php
 }
+
+/**
+ * Tell TranslatePress to leave the customiser's live text alone.
+ *
+ * On a translated page TranslatePress watches for text that changes and blanks
+ * it until its server replies, so the name on the preview vanished for most of
+ * a second on every click and keystroke. It also sent whatever the customer
+ * typed, letter by letter, off for machine translation.
+ *
+ * Anything on this list is the customer's own wording, or a name that isn't
+ * meant to be translated (fonts and designs), or wording bespokeT() has already
+ * translated. Other customiser labels still rely on TranslatePress, so don't
+ * widen this to the whole customiser: "Background" and "Text size" turn English.
+ *
+ * @param array $selectors Elements TranslatePress skips on the live page.
+ * @return array
+ */
+function bespoke_customiser_skip_dynamic_translation( $selectors ) {
+	return array_merge(
+		(array) $selectors,
+		[
+			// Preview. "text" as well as the svg because the preview can be
+			// rebuilt before TranslatePress looks, leaving it no svg parent.
+			'text',
+			'#bespoke-customiser-root svg',
+			// Font and design names.
+			'.bcp-fs-current',
+			'.bcp-fs-opt',
+			'.design-thumb',
+			'#sum-design',
+			'#sum-name-font',
+			'#sum-num-font',
+			'#sum-mug-keeper',
+			'#sum-mug-outfield',
+			// What the customer typed, and the colour codes they chose.
+			'#sum-nL',
+			'#sum-nR',
+			'#sum-nuL',
+			'#sum-nuR',
+			'#sum-tb',
+			'#sum-notes',
+			'#sum-mug-squad',
+			'.sum-v > span',
+			// Heading and hint beside the desktop preview.
+			'#dt-label',
+			'#dt-hint',
+		]
+	);
+}
+add_filter( 'trp_skip_selectors_from_dynamic_translation', 'bespoke_customiser_skip_dynamic_translation' );

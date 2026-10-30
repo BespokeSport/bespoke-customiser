@@ -9338,8 +9338,8 @@ function updateDTLabels() {
   // Boot stickers borrow the number screen for the flag, so the preview
   // heading has to follow the tab rather than the slot.
   if (typeof bespokeBaseType === 'function' && bespokeBaseType() === 'boot_stickers') {
-    if (S.step === 1) { if (label) label.textContent = 'Text'; if (hint) hint.textContent = DT_HINTS[S.step] || ''; return; }
-    if (S.step === 2) { if (label) label.textContent = 'Flag'; if (hint) hint.textContent = ''; return; }
+    if (S.step === 1) { if (label) label.textContent = bespokeT('Text'); if (hint) hint.textContent = DT_HINTS[S.step] || ''; return; }
+    if (S.step === 2) { if (label) label.textContent = bespokeT('Flag'); if (hint) hint.textContent = ''; return; }
   }
   if(label) label.textContent = DT_LABELS[S.step] || '';
   if(hint)  hint.textContent  = DT_HINTS[S.step]  || '';
