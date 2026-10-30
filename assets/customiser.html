@@ -7129,8 +7129,10 @@ function applyStepConfig(){
     // it. So the last step's Next buys, rather than leading somewhere else.
     if (target === 5) return bespokeT('Add to basket');
     // The step name goes through bespokeT too: in French it read 'Suivant : ajouter text →' (29 Oct 2026).
-    if (target === 1) return bespokeT('Next: add %s →', String(bespokeT(_L.tabName   || 'Text')).toLowerCase());
-    if (target === 2) return bespokeT('Next: add %s →', String(bespokeT(_L.tabNumber || 'Number')).toLowerCase());
+    // German nouns keep their capital ('Weiter: Text hinzufügen →').
+    var stepWord = function (w) { var t = String(bespokeT(w)); return /^de/i.test(document.documentElement.lang || '') ? t : t.toLowerCase(); };
+    if (target === 1) return bespokeT('Next: add %s →', stepWord(_L.tabName   || 'Text'));
+    if (target === 2) return bespokeT('Next: add %s →', stepWord(_L.tabNumber || 'Number'));
     if (target === 3) return bespokeT('Next: choose design →');
     if (target === 4) return bespokeT('Next: choose colours →');
     return bespokeT('Next →');
