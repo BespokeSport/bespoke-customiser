@@ -1560,6 +1560,15 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   French page loads, where TranslatePress makes `home_url()` end in `/fr`. Never
   click its reconnect (it would register the licence to `/fr`); dismissing it
   stops the check for good.
+- **German (30 Oct), 1.4.6.** No glossary for German: TranslatePress drops glossary
+  terms in verbatim and lowercases them when the English is lowercase, which
+  breaks German grammar and capitals. Its "Informal" setting is ignored, so German
+  uses "Sie" (Formality = Formal). About 1,100 strings and 114 slugs were fixed by hand.
+  Customiser messages printed through `__()` are in TranslatePress's gettext
+  dictionary, not the regular one. After machine-translating a language, check
+  printf placeholders (it wrote "1 %dmm") and invented brand names (it added
+  "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
+  on German pages.
 - Basket/checkout/account (1190/1191/1192) excluded from Rank Math's sitemap;
   Speed Optimizer lazy load off (Smush does it).
 
