@@ -1387,9 +1387,9 @@ function bespoke_render_customiser( $atts ) {
                 // than the awkward "Pattern, Pattern 2".
                 var staticLbl = staticPatRow.querySelector('.zone-lbl');
                 if (staticLbl && layers[1] && layers[1].label) {
-                    staticLbl.textContent = layers[1].label;
+                    staticLbl.textContent = bespokeT(layers[1].label);
                 } else if (staticLbl) {
-                    staticLbl.textContent = patLayerCount > 1 ? 'Pattern 1' : 'Pattern';
+                    staticLbl.textContent = patLayerCount > 1 ? bespokeT('Pattern %d', 1) : bespokeT('Pattern');
                 }
                 var staticInput = document.getElementById('cp-pat');
                 if (staticInput && window.S.patColors[0] &&
@@ -1430,7 +1430,7 @@ function bespoke_render_customiser( $atts ) {
                         if (!info) return;
                         var lbl = row.querySelector('.zone-lbl');
                         if (lbl) lbl.textContent =
-                            info.layer.label || ('Pattern ' + info.patNum);
+                            info.layer.label ? bespokeT(info.layer.label) : bespokeT('Pattern %d', info.patNum);
                         var ct = row.querySelector('.ct');
                         var input = row.querySelector('input[type=color]');
                         var colour = window.S.patColors[info.patIdx];
@@ -1454,7 +1454,7 @@ function bespoke_render_customiser( $atts ) {
                     var patNum    = info2.patNum;
                     var lyr2      = info2.layer;
                     var colourVal = window.S.patColors[info2.patIdx] || '#000000';
-                    var labelText = lyr2.label || ('Pattern ' + patNum);
+                    var labelText = lyr2.label ? bespokeT(lyr2.label) : bespokeT('Pattern %d', patNum);
 
                     var row = document.createElement('div');
                     row.className = 'zone-row';

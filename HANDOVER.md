@@ -1569,6 +1569,13 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.4.9 — remaining blinks and step-1 English (30 Oct).** The customiser's labels (`applyProductLabels`), size
+  buttons and band / frill / print buttons now go through `bespokeT()`, and are on the skip list. They were written
+  in English on every refresh for TranslatePress to re-translate, which blinked, and anything written before its
+  observer started stayed English ("Band thickness" and adult sizes on the first step). On-screen only: orders still
+  take English from `S` and `BG_VARIANT_LABELS`. Button labels split at the first space (`_setVariantBtnLabel`), so
+  translations start with the number ("5cm brassard"). Design names stay English in the basket and at checkout
+  (`dd.variation-Design`). Over 300 machine-translated customiser and basket rows were corrected by hand.
 - **1.4.8 — preview letters vanish on translated pages (live bug, 30 Oct).** TranslatePress's
   `trp-translate-dom-changes.js` blanks any text that changes until `trp_get_translations_domchanges`
   replies, so the name on the preview went blank for about 0.7s on every click and keystroke, and the

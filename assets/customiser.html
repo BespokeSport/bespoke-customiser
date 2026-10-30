@@ -1559,7 +1559,7 @@ body.bespoke-customiser-standalone{font-family:"Inter",system-ui,sans-serif;back
     <div class="sec-label">Customise your colours</div>
     <div class="color-zones">
       <div class="zone-row"><div class="zone-info"><div class="zone-lbl" id="label-bg">Background</div><div class="zone-sub" id="label-bg-sub">Main colour</div></div><div class="ct" id="ct-bg" style="background:#feef00;"><input type="color" value="#feef00" id="cp-bg" oninput="debouncedColor('bg',this.value)"/></div></div>
-      <div class="zone-row"><div class="zone-info"><div class="zone-lbl">Pattern</div><div class="zone-sub">Design overlay colour</div></div><div class="ct" id="ct-pat" style="background:#211d33;"><input type="color" value="#211d33" id="cp-pat" oninput="debouncedColor('pat',this.value)"/></div></div>
+      <div class="zone-row"><div class="zone-info"><div class="zone-lbl" id="label-pat">Pattern</div><div class="zone-sub">Design overlay colour</div></div><div class="ct" id="ct-pat" style="background:#211d33;"><input type="color" value="#211d33" id="cp-pat" oninput="debouncedColor('pat',this.value)"/></div></div>
     </div>
     </div><!-- /data-mug-hide -->
     <div class="nav-row"><button class="btn-back" onclick="goTo(3)">←</button><button class="btn-next" onclick="goTo(5)">Review my design →</button></div>
@@ -2212,8 +2212,8 @@ function renderSizes() {
     btn.className = 'size-btn' + (S.padSize === label ? ' sel' : '');
     btn.setAttribute('data-size', label);
     var l = document.createElement('div'); l.className = 'size-letter'; l.textContent = label; btn.appendChild(l);
-    if (sz.line1) { var a = document.createElement('div'); a.className = 'size-age';    a.textContent = sz.line1; btn.appendChild(a); }
-    if (sz.line2) { var h = document.createElement('div'); h.className = 'size-height'; h.textContent = sz.line2; btn.appendChild(h); }
+    if (sz.line1) { var a = document.createElement('div'); a.className = 'size-age';    a.textContent = bespokeT(sz.line1); btn.appendChild(a); }
+    if (sz.line2) { var h = document.createElement('div'); h.className = 'size-height'; h.textContent = bespokeT(sz.line2); btn.appendChild(h); }
     btn.addEventListener('click', function(){ selectSize(label); });
     wrap.appendChild(btn);
   });
@@ -6053,7 +6053,7 @@ function fillSummary(){
   var selSize = null;
   for (var _si = 0; _si < SIZES.length; _si++) { if (SIZES[_si].label === S.padSize) { selSize = SIZES[_si]; break; } }
   document.getElementById('sum-size').textContent = selSize
-    ? (selSize.label + (selSize.line1 ? ' (' + selSize.line1 + ')' : ''))
+    ? (selSize.label + (selSize.line1 ? ' (' + bespokeT(selSize.line1) + ')' : ''))
     : (S.padSize || '—');
   // Band thickness / Pennant style row — only shown when the product
   // type has a BG_VARIANT_LABELS entry. The k column doubles as the
@@ -6067,7 +6067,7 @@ function fillSummary(){
       var _kEl = document.getElementById('sum-variant-k');
       var _vEl = document.getElementById('sum-variant');
       if (_kEl) _kEl.textContent = bespokeT(_vLabels.section || 'Style');
-      if (_vEl) _vEl.textContent = S.useBgAlt ? _vLabels.alt : _vLabels.primary;
+      if (_vEl) _vEl.textContent = bespokeT(S.useBgAlt ? _vLabels.alt : _vLabels.primary);
     } else {
       _vRow.style.display = 'none';
     }
@@ -6819,7 +6819,7 @@ function applyProductLabels(){
   var L = bespokeLabels();
   var set = function(id, txt){
     var el = document.getElementById(id);
-    if (el) el.textContent = txt;
+    if (el) el.textContent = bespokeT(txt);
   };
   var hide = function(id, cond){
     var el = document.getElementById(id);
@@ -6857,12 +6857,12 @@ function applyProductLabels(){
   // Optional hint under the inputs
   var hintNameEl = document.getElementById('hint-no-name');
   if (hintNameEl) {
-    hintNameEl.textContent = L.hintNoName;
+    hintNameEl.textContent = bespokeT(L.hintNoName);
     hintNameEl.style.display = L.hintNoName ? '' : 'none';
   }
   var hintNumEl = document.getElementById('hint-no-num');
   if (hintNumEl) {
-    hintNumEl.textContent = L.hintNoNum;
+    hintNumEl.textContent = bespokeT(L.hintNoNum);
     hintNumEl.style.display = L.hintNoNum ? '' : 'none';
   }
   // Review section
@@ -9098,9 +9098,9 @@ function initBgVariantToggle(){
   var lblEl  = document.getElementById('bg-variant-label');
   var primEl = document.getElementById('bg-variant-btn-default');
   var altEl  = document.getElementById('bg-variant-btn-alt');
-  if (lblEl)  lblEl.textContent  = labels.section;
-  if (primEl) _setVariantBtnLabel(primEl, labels.primary);
-  if (altEl)  _setVariantBtnLabel(altEl,  labels.alt);
+  if (lblEl)  lblEl.textContent  = bespokeT(labels.section);
+  if (primEl) _setVariantBtnLabel(primEl, bespokeT(labels.primary));
+  if (altEl)  _setVariantBtnLabel(altEl,  bespokeT(labels.alt));
   row.style.display = '';
   // Sync the buttons' visual state with the current S.useBgAlt value
   // (defaults to false → primary option selected on first paint).

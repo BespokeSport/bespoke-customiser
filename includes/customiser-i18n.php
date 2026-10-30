@@ -13,11 +13,11 @@
  * customiser.html looks each string up by its English text, falling back to
  * the English already in the script when there's no translation.
  *
- * WHAT DELIBERATELY ISN'T HERE: anything the ORDER depends on. Sizes, band
- * thickness labels, print options and font names must reach WooCommerce in
- * English, or the variation matcher stops finding the right price and
- * production gets a spec it can't read. Only wording the customer reads on
- * screen belongs in this file.
+ * WHAT THIS MUST NEVER TOUCH: the values the ORDER takes. Sizes, band thickness,
+ * print options and font names must reach WooCommerce in English, or the
+ * variation matcher stops finding the right price and production gets a spec it
+ * can't read. The script keeps those in S and BG_VARIANT_LABELS, and only the
+ * wording on screen goes through bespokeT().
  *
  * @package BEspoke_Customiser
  */
@@ -135,11 +135,72 @@ function bespoke_customiser_ui_strings_all() {
 		'Next →'                            => __( 'Next →', 'bespoke-customiser' ),
 
 		// ── The heading above the band thickness / print / frill buttons ──
-		// The buttons' own labels are NOT here: WooCommerce matches them.
+		// The order takes the buttons' labels from BG_VARIANT_LABELS in English.
 		'Style'                             => __( 'Style', 'bespoke-customiser' ),
 		'Band thickness'                    => __( 'Band thickness', 'bespoke-customiser' ),
 		'Print'                             => __( 'Print', 'bespoke-customiser' ),
 		'Pennant style'                     => __( 'Pennant style', 'bespoke-customiser' ),
+
+		// ── Step labels the script rewrites on every refresh ──
+		'Same on both'                       => __( 'Same on both', 'bespoke-customiser' ),
+		'Turn off to set each separately'    => __( 'Turn off to set each separately', 'bespoke-customiser' ),
+		'LEFT'                               => __( 'LEFT', 'bespoke-customiser' ),
+		'RIGHT'                              => __( 'RIGHT', 'bespoke-customiser' ),
+		'Text size'                          => __( 'Text size', 'bespoke-customiser' ),
+		'Text colour'                        => __( 'Text colour', 'bespoke-customiser' ),
+		'Background'                         => __( 'Background', 'bespoke-customiser' ),
+		'Main colour'                        => __( 'Main colour', 'bespoke-customiser' ),
+		'Leave blank for no text.'           => __( 'Leave blank for no text.', 'bespoke-customiser' ),
+		'Leave blank for no number.'         => __( 'Leave blank for no number.', 'bespoke-customiser' ),
+		'Drag text to reposition'            => __( 'Drag text to reposition', 'bespoke-customiser' ),
+		'Drag number to reposition'          => __( 'Drag number to reposition', 'bespoke-customiser' ),
+		'Player name'                        => __( 'Player name', 'bespoke-customiser' ),
+		'Squad number'                       => __( 'Squad number', 'bespoke-customiser' ),
+		'Same name on both pads'             => __( 'Same name on both pads', 'bespoke-customiser' ),
+		'Same number on both pads'           => __( 'Same number on both pads', 'bespoke-customiser' ),
+		'Turn off to set each pad separately' => __( 'Turn off to set each pad separately', 'bespoke-customiser' ),
+		'Drag name to reposition on each pad' => __( 'Drag name to reposition on each pad', 'bespoke-customiser' ),
+		'Drag number to reposition on each pad' => __( 'Drag number to reposition on each pad', 'bespoke-customiser' ),
+		'Leave blank for no name on your pads.' => __( 'Leave blank for no name on your pads.', 'bespoke-customiser' ),
+		'Leave blank for no number on your pads.' => __( 'Leave blank for no number on your pads.', 'bespoke-customiser' ),
+		'Same name on both socks'            => __( 'Same name on both socks', 'bespoke-customiser' ),
+		'Same number on both socks'          => __( 'Same number on both socks', 'bespoke-customiser' ),
+		'Drag name to reposition'            => __( 'Drag name to reposition', 'bespoke-customiser' ),
+		'Leave blank for no name.'           => __( 'Leave blank for no name.', 'bespoke-customiser' ),
+		'TEXT'                               => __( 'TEXT', 'bespoke-customiser' ),
+		'Your text'                          => __( 'Your text', 'bespoke-customiser' ),
+		'Same text on both tags'             => __( 'Same text on both tags', 'bespoke-customiser' ),
+		'Name and emergency number'          => __( 'Name and emergency number', 'bespoke-customiser' ),
+		'Same details on both tags'          => __( 'Same details on both tags', 'bespoke-customiser' ),
+		'Same name on both sleeves'          => __( 'Same name on both sleeves', 'bespoke-customiser' ),
+		'Same number on both sleeves'        => __( 'Same number on both sleeves', 'bespoke-customiser' ),
+
+		'Pattern'                            => __( 'Pattern', 'bespoke-customiser' ),
+		'Pattern %d'                         => __( 'Pattern %d', 'bespoke-customiser' ),
+		'Background Colour'                  => __( 'Background Colour', 'bespoke-customiser' ),
+		'Pad background'                     => __( 'Pad background', 'bespoke-customiser' ),
+
+		// ── Band thickness / frill / print buttons (on screen only) ──
+		'With Frill'                         => __( 'With Frill', 'bespoke-customiser' ),
+		'No Frill'                           => __( 'No Frill', 'bespoke-customiser' ),
+		'5cm band'                           => __( '5cm band', 'bespoke-customiser' ),
+		'8cm band'                           => __( '8cm band', 'bespoke-customiser' ),
+		'Outside Facing'                     => __( 'Outside Facing', 'bespoke-customiser' ),
+		'Inside & Outside'                   => __( 'Inside & Outside', 'bespoke-customiser' ),
+		'Show me on a'                       => __( 'Show me on a', 'bespoke-customiser' ),
+		'Black boot'                         => __( 'Black boot', 'bespoke-customiser' ),
+		'White boot'                         => __( 'White boot', 'bespoke-customiser' ),
+
+		// ── Size buttons (on screen only) ──
+		'Young Adult / Smaller Build Adult'  => __( 'Young Adult / Smaller Build Adult', 'bespoke-customiser' ),
+		'"Average" Build Adult'              => __( '"Average" Build Adult', 'bespoke-customiser' ),
+		'Bigger Build Adult'                 => __( 'Bigger Build Adult', 'bespoke-customiser' ),
+		'Larger Placement Area'              => __( 'Larger Placement Area', 'bespoke-customiser' ),
+		'Smaller Placement Area'             => __( 'Smaller Placement Area', 'bespoke-customiser' ),
+		'Max 10mm tall'                      => __( 'Max 10mm tall', 'bespoke-customiser' ),
+		'Side / Rear heel'                   => __( 'Side / Rear heel', 'bespoke-customiser' ),
+		'Side, under ankle'                  => __( 'Side, under ankle', 'bespoke-customiser' ),
+		'Medium'                             => __( 'Medium', 'bespoke-customiser' ),
 
 		// ── Colours step: a design's layers, when it doesn't name them ────
 		'Layer %d'                          => __( 'Layer %d', 'bespoke-customiser' ),
@@ -420,7 +481,57 @@ function bespoke_customiser_skip_dynamic_translation( $selectors ) {
 			// Heading and hint beside the desktop preview.
 			'#dt-label',
 			'#dt-hint',
+			// Wording bespokeT() now translates, rewritten on every refresh.
+			'#lbl-1',
+			'#lbl-2',
+			'#label-name-title',
+			'#label-num-title',
+			'#label-same-name',
+			'#label-same-name-sub',
+			'#label-same-num',
+			'#label-same-num-sub',
+			'#ntL',
+			'#ntR',
+			'#nt2L',
+			'#nt2R',
+			'#label-name-size',
+			'#label-num-size',
+			'#label-name-colour',
+			'#label-num-colour',
+			'#label-bg',
+			'#label-bg-sub',
+			'#label-pat',
+			'[data-bcp-dynamic-pat] .zone-lbl',
+			'#drag-hint-name-text',
+			'#drag-hint-num-text',
+			'#hint-no-name',
+			'#hint-no-num',
+			'#sum-head-left',
+			'#sum-head-right',
+			'#sum-k-bg',
+			'#bg-variant-label',
+			'.bg-variant-btn',
+			'.size-btn',
+			'#sum-size',
+			'#sum-variant',
+			'#sum-variant-k',
+			'#sum-badge',
+			'.font-preview',
+			'.font-name',
 		]
 	);
 }
 add_filter( 'trp_skip_selectors_from_dynamic_translation', 'bespoke_customiser_skip_dynamic_translation' );
+
+/**
+ * Keep design names in English in the basket and at checkout, matching the
+ * customiser. The machine translations weren't usable (Strike became "Streik").
+ *
+ * @param array $selectors Elements TranslatePress leaves alone when building a page.
+ * @return array
+ */
+function bespoke_customiser_no_translate_selectors( $selectors ) {
+	$selectors[] = 'dd.variation-Design';
+	return $selectors;
+}
+add_filter( 'trp_no_translate_selectors', 'bespoke_customiser_no_translate_selectors' );
