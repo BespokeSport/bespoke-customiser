@@ -2,11 +2,12 @@
 /**
  * BEspoke Sport — "Import duties & taxes" at checkout
  *
- * Parcels to France and the USA go duties-paid: BEspoke pays the VAT/duty
- * (plus Royal Mail's handling) before posting, so the customer has nothing to
- * pay on delivery. Customers elsewhere pay their own country's charges on
- * delivery, as before. This recovers that cost as a checkout fee, compulsory
- * for those countries (Nick, 29 Oct 2026).
+ * Parcels to the USA go duties-paid: BEspoke pays the duty (plus Royal Mail's
+ * handling) before posting, so the customer has nothing to pay on delivery. This
+ * recovers that cost as a checkout fee. France can do the same, but Nick chose to
+ * leave its boxes empty on 31 Oct 2026, so it pays on delivery like the rest of
+ * Europe. Any amount in a country's boxes makes the "paid by us" line show, so
+ * only fill them for a country whose customs really are paid before posting.
  *
  * The amounts are Nick's to set, under WooCommerce → Settings → Shipping →
  * Import duties: for each country a percentage of the goods plus postage

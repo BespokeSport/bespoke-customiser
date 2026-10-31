@@ -1670,6 +1670,18 @@ function bespokeT(text){
   }
   return out;
 }
+// A size button's name, on screen only: S.padSize and the order keep the English.
+// The names are typed per product ("SMALL"), so capitals look up the same wording
+// as "Small" and stay in capitals. Anything without a translation (16cm, XL) is left alone.
+function bespokeSizeName(label){
+  label = String(label);
+  var direct = bespokeT(label);
+  if (direct !== label) return direct;
+  var title = label.charAt(0) + label.slice(1).toLowerCase();
+  var tr = bespokeT(title);
+  if (tr === title) return label;
+  return label === label.toUpperCase() ? tr.toUpperCase() : tr;
+}
 // The "Step" in "Step 1…5" above each tab is drawn by CSS, which
 // TranslatePress can't reach; hand CSS the translated word instead.
 try { document.documentElement.style.setProperty('--bcp-step-word', JSON.stringify(String(bespokeT('Step')))); } catch (e) {}
@@ -2211,7 +2223,7 @@ function renderSizes() {
     btn.type = 'button';
     btn.className = 'size-btn' + (S.padSize === label ? ' sel' : '');
     btn.setAttribute('data-size', label);
-    var l = document.createElement('div'); l.className = 'size-letter'; l.textContent = label; btn.appendChild(l);
+    var l = document.createElement('div'); l.className = 'size-letter'; l.textContent = bespokeSizeName(label); if (l.textContent.length > 6) l.style.fontSize = '22px'; btn.appendChild(l);
     if (sz.line1) { var a = document.createElement('div'); a.className = 'size-age';    a.textContent = bespokeT(sz.line1); btn.appendChild(a); }
     if (sz.line2) { var h = document.createElement('div'); h.className = 'size-height'; h.textContent = bespokeT(sz.line2); btn.appendChild(h); }
     btn.addEventListener('click', function(){ selectSize(label); });
@@ -6053,7 +6065,7 @@ function fillSummary(){
   var selSize = null;
   for (var _si = 0; _si < SIZES.length; _si++) { if (SIZES[_si].label === S.padSize) { selSize = SIZES[_si]; break; } }
   document.getElementById('sum-size').textContent = selSize
-    ? (selSize.label + (selSize.line1 ? ' (' + bespokeT(selSize.line1) + ')' : ''))
+    ? (bespokeSizeName(selSize.label) + (selSize.line1 ? ' (' + bespokeT(selSize.line1) + ')' : ''))
     : (S.padSize || '—');
   // Band thickness / Pennant style row — only shown when the product
   // type has a BG_VARIANT_LABELS entry. The k column doubles as the

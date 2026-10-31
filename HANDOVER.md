@@ -1569,6 +1569,12 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.4.10 — size names translate (31 Oct).** The size button's big label and the review line go through `bespokeSizeName()`, which reuses the Small / Medium / Large wording;
+  `data-size` and `S.padSize` stay English, so orders are unchanged. 1.4.9's new labels were then saved by hand in all
+  five languages: a new gettext row is English on first load, then machine translated badly, and no value may hold `&`
+  (it shows as `&amp;`). Shipping, 31 Oct: USA has its own zone (£11.25, Small Parcel +£6.60) and 13.5% + £1.50 duties fee;
+  International is £13.35 including the £1.50 Post Office admin, Small Parcel +£1; France pays customs on delivery. Mugs
+  and trophies moved to Small Parcel. SiteGround's Antibot AI challenges admin AJAX in bursts: keep requests 20s apart.
 - **1.4.9 — remaining blinks and step-1 English (30 Oct).** The customiser's labels (`applyProductLabels`), size
   buttons and band / frill / print buttons now go through `bespokeT()`, and are on the skip list. They were written
   in English on every refresh for TranslatePress to re-translate, which blinked, and anything written before its
