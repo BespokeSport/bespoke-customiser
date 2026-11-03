@@ -128,9 +128,9 @@ app.bringToFront();
         settings.orders = ordersRoot.fsName;
         writeSettings(settings);
     }
-    // Many orders: close each file once it is saved, so Photoshop doesn't
-    // fill up while it works through them unattended.
-    var closeEach = jobs.length > 1;
+    // Every built file stays open, ready to print (Nick, 3 Nov 2026: closing
+    // them in a batch meant finding and opening each one again).
+    var closeEach = false;
 
     var oldRuler = app.preferences.rulerUnits;
     var oldType = app.preferences.typeUnits;
