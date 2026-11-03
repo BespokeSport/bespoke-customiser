@@ -134,24 +134,18 @@ app.bringToFront();
             if (group) colourDesign(group, order, notes);
         });
 
-        // Text
+        // Text: a fresh text layer per piece, styled like the master's "C".
+        // Changing the "C" itself left it blank in Photoshop (order 7731,
+        // 3 Nov 2026), even back in its own font and size.
         var cLayer = findChild(band, 'C', 'text');
-        if (cLayer) {
-            var boxes = order.text_boxes || [];
-            for (var b = 0; b < boxes.length; b++) {
-                (function (box) {
-                    step('The text "' + box.text + '"', function () {
-                        var copy = cLayer.duplicate();
-                        copy.name = 'Text: ' + box.text;
-                        setText(copy, box, geo, notes);
-                    });
-                })(boxes[b]);
-            }
-            if (order.text) step('The text "' + order.text.text + '"', function () { setText(cLayer, order.text, geo, notes); });
-            else cLayer.visible = false;
-        } else if (order.text || (order.text_boxes && order.text_boxes.length)) {
-            notes.push('No "C" text layer in the band group, so the text was not set');
+        var texts = (order.text_boxes || []).slice(0);
+        if (order.text) texts.push(order.text);
+        for (var t = 0; t < texts.length; t++) {
+            (function (piece) {
+                step('The text "' + piece.text + '"', function () { makeText(band, cLayer, piece, geo, notes); });
+            })(texts[t]);
         }
+        if (cLayer) cLayer.visible = false;
 
         // Badges, above the design and under the text
         placeBadges(doc, band, group, order, geo, notes, step);
@@ -245,16 +239,24 @@ app.bringToFront();
         if (ALIASES[want[0]]) want.push(ALIASES[want[0]]);
         if (ALIASES[want[1]]) want.push(ALIASES[want[1]]);
         var found = null;
+        var others = [];
         for (var i = 0; i < band.layerSets.length; i++) {
             var g = band.layerSets[i];
             var n = norm(g.name);
             var hit = false;
             for (var w = 0; w < want.length; w++) if (want[w] && n === want[w]) hit = true;
             if (hit && !found) found = g;
+            else others.push(g);
             g.visible = false;
         }
-        if (found) found.visible = true;
-        else notes.push('Design "' + order.design.label + '" is not in this master, so no design is showing');
+        if (!found) {
+            // Leave them all in, so the right one can be switched on by hand.
+            notes.push('Design "' + order.design.label + '" is not in this master, so no design is showing');
+            return null;
+        }
+        found.visible = true;
+        // The order's file only needs its own design (Nick, 3 Nov 2026).
+        for (var o = 0; o < others.length; o++) others[o].remove();
         return found;
     }
     function colourDesign(group, order, notes) {
@@ -348,35 +350,56 @@ app.bringToFront();
     }
 
     // ── Text ────────────────────────────────────────────────────────────────
-    function setText(layer, t, geo, notes) {
-        layer.visible = true;
+    // One piece of text as a new point-text layer at the top of the band
+    // group, centred on its spot. Placed by its baseline first, which needs
+    // no measuring; then, if Photoshop can measure it, centred exactly.
+    function makeText(band, style, t, geo, notes) {
+        var layer = band.artLayers.add();
+        layer.kind = LayerKind.TEXT;
+        layer.name = t.text;
         var ti = layer.textItem;
-        var oldFont = ti.font, oldSize = ti.size;
+        ti.kind = TextType.POINTTEXT;
         ti.contents = t.text;
-        var font = findFont(t.font);
-        if (font) ti.font = font;
-        else if (t.font) notes.push('Font "' + t.font + '" is not installed, so "' + t.text + '" kept the master\'s font');
-        if (t.s > 0) ti.size = new UnitValue(t.s * geo.height * 72 / geo.res, 'pt');
         ti.justification = Justification.CENTER;
-        // A font or size Photoshop can't draw leaves the layer blank, and a
-        // blank layer can't be moved. Step back until it draws.
-        if (isBlank(layer) && font) {
-            ti.font = oldFont;
-            notes.push('"' + t.text + '" came out blank in ' + t.font + ' (' + font + '), so it uses the master\'s font');
+        var font = findFont(t.font);
+        var fallback = style ? style.textItem.font : '';
+        if (font) ti.font = font;
+        else {
+            if (fallback) ti.font = fallback;
+            if (t.font) notes.push('Font "' + t.font + '" is not installed, so "' + t.text + '" uses the master\'s font');
         }
-        if (isBlank(layer) && t.s > 0) {
-            ti.size = oldSize;
-            notes.push('"' + t.text + '" came out blank at ' + Math.round(t.s * geo.height) + 'px, so it kept the master\'s size');
-        }
-        if (isBlank(layer)) throw new Error('it came out blank (font ' + ti.font + ')');
+        var px = t.s > 0 ? t.s * geo.height : geo.height / 2;
+        ti.size = new UnitValue(px * 72 / geo.res, 'pt');
+        var x = geo.cx + t.fx * geo.half, y = geo.cy + t.fy * geo.height;
+        // Capitals sit about 0.7 of the size tall, so the baseline is ~0.35 below the middle.
+        ti.position = [new UnitValue(x, 'px'), new UnitValue(y + px * 0.35, 'px')];
+        if (style) copyStyle(style, layer);
         if (t.colour && !setOverlay(layer, hexToRgb(t.colour))) {
             var c = new SolidColor();
             var rgb = hexToRgb(t.colour);
             c.rgb.red = rgb[0]; c.rgb.green = rgb[1]; c.rgb.blue = rgb[2];
             ti.color = c;
         }
-        moveCentre(layer, geo.cx + t.fx * geo.half, geo.cy + t.fy * geo.height);
+        if (!isBlank(layer)) moveCentre(layer, x, y);
+        else notes.push('Photoshop could not measure "' + t.text + '", so it is placed by its baseline: check it sits in the middle');
         if (t.rotation) layer.rotate(t.rotation, AnchorPosition.MIDDLECENTER);
+        return layer;
+    }
+    // The master "C"'s layer style (fill and strokes) onto a new text layer.
+    function copyStyle(from, to) {
+        var doc = app.activeDocument;
+        var wasVisible = from.visible;
+        try {
+            doc.activeLayer = from;
+            from.visible = wasVisible;
+            executeAction(sTID('copyEffects'), undefined, DialogModes.NO);
+            doc.activeLayer = to;
+            executeAction(sTID('pasteEffects'), undefined, DialogModes.NO);
+            return true;
+        } catch (e) {
+            doc.activeLayer = to;
+            return false;
+        }
     }
     function findFont(label) {
         if (!label) return '';
