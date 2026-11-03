@@ -32,6 +32,27 @@ app.bringToFront();
     var ALIASES = { retro: 'retropompey', side: 'teamside' };
     var A4_CM = 29.7;
     var fontCache = {};   // font name → PostScript name, filled as fonts are looked up
+    // The customiser's font names, where they differ from the installed
+    // font's family (checked against Nick's PC, 3 Nov 2026). The first four
+    // are the customiser's built-in fonts.
+    var FONT_ALIASES = {
+        boldblock: 'arialblack',
+        serifclassic: 'georgia',
+        typewriter: 'couriernew',
+        trebuchet: 'trebuchetms',
+        jersey: 'jerseym54',
+        darkknight: 'darknight'
+    };
+
+    // Whichever copy Photoshop starts (one copied into its Scripts folder,
+    // say), run the one on the NAS, so an update there always counts.
+    var NAS_SCRIPT = new File(DEFAULT_MASTERS + '/BEspoke Order.jsx');
+    if (NAS_SCRIPT.exists && !$.global.__bespokeFromNas &&
+            new File($.fileName).fsName.toLowerCase() !== NAS_SCRIPT.fsName.toLowerCase()) {
+        $.global.__bespokeFromNas = true;
+        try { $.evalFile(NAS_SCRIPT); } finally { $.global.__bespokeFromNas = false; }
+        return;
+    }
 
     function cTID(s) { return charIDToTypeID(s); }
     function sTID(s) { return stringIDToTypeID(s); }
@@ -401,17 +422,6 @@ app.bringToFront();
             return false;
         }
     }
-    // The customiser's font names, where they differ from the installed
-    // font's family (checked against Nick's PC, 3 Nov 2026). The first four
-    // are the customiser's built-in fonts.
-    var FONT_ALIASES = {
-        boldblock: 'arialblack',
-        serifclassic: 'georgia',
-        typewriter: 'couriernew',
-        trebuchet: 'trebuchetms',
-        jersey: 'jerseym54',
-        darkknight: 'darknight'
-    };
     function findFont(label) {
         if (!label) return '';
         var want = norm(label);
