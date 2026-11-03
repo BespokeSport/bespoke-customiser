@@ -1,10 +1,12 @@
 // BEspoke Order — builds an armband print file from a website order.
 //
 // In WordPress, open the order and click "Download for Photoshop" under the
-// armband. In Photoshop, run File > Scripts > Browse… and pick this file,
-// then pick one or more of the downloaded order files. For each one the
-// script opens the right master (5cm or 8cm), saves it straight away as a
-// new file in the club's folder (so the master is never touched), then:
+// armband, saving the file into the club's folder. In Photoshop, run
+// File > Scripts > Browse… and pick this script, then pick one or more of
+// those order files. For each one the script opens the right master (5cm or
+// 8cm), saves it straight away as a new file next to the order file (so the
+// master is never touched, and the PSD lands in the club folder Nick already
+// made — the club name typed at checkout often differs from his), then:
 //   - shows the customer's design and hides the others
 //   - sets the BG and Pattern colours (their Color Overlays)
 //   - switches on the right size marker in each band row it fills
@@ -36,7 +38,7 @@ app.bringToFront();
     function trim(s) { return String(s).replace(/^\s+|\s+$/g, ''); }
     function norm(s) { return String(s).toLowerCase().replace(/[^a-z0-9]/g, ''); }
 
-    // ── Settings: where the masters live, and where club folders go ─────────
+    // ── Settings: where the masters live ─────────────────────────────────────
     function readSettings() {
         var out = {};
         if (SETTINGS.exists && SETTINGS.open('r')) {
@@ -63,13 +65,7 @@ app.bringToFront();
         masters = Folder.selectDialog('Choose the folder with "5cm Armband V5.psd" and "8cm Armband V5.psd"');
         if (!masters) return;
     }
-    var clubsRoot = settings.clubs ? new Folder(settings.clubs) : null;
-    if (!clubsRoot || !clubsRoot.exists) {
-        clubsRoot = Folder.selectDialog('Choose the folder your club folders go in');
-        if (!clubsRoot) return;
-    }
     settings.masters = masters.fsName;
-    settings.clubs = clubsRoot.fsName;
     writeSettings(settings);
 
     var picked = File.openDialog('Choose the order files to build', 'Order files:*.json', true);
@@ -107,7 +103,7 @@ app.bringToFront();
         if (!master.exists) throw new Error('Cannot find ' + MASTER_NAME[thick]);
 
         var doc = app.open(master);
-        var out = outputFile(order);
+        var out = outputFile(order, file.parent);
         doc.saveAs(out, new PhotoshopSaveOptions(), false, Extension.LOWERCASE);
 
         var band = findBandGroup(doc);
@@ -174,11 +170,9 @@ app.bringToFront();
         return order;
     }
 
-    // <club folder>/<order> <design> <size>cm.psd, never over an existing file
-    function outputFile(order) {
-        var club = trim(String(order.club || 'No club').replace(/[\\\/:*?"<>|]/g, ' ')) || 'No club';
-        var folder = new Folder(clubsRoot.fsName + '/' + club);
-        if (!folder.exists) folder.create();
+    // <order file's folder>/<order> <design> <size>cm <thickness>cm band.psd,
+    // never over an existing file
+    function outputFile(order, folder) {
         var stem = order.order + ' ' + order.design.label + ' ' + order.size_cm + 'cm ' + order.thickness + 'cm band';
         stem = stem.replace(/[\\\/:*?"<>|]/g, ' ');
         var f = new File(folder.fsName + '/' + stem + '.psd');
