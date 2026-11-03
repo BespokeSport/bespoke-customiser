@@ -1,0 +1,442 @@
+// BEspoke Order — builds an armband print file from a website order.
+//
+// In WordPress, open the order and click "Download for Photoshop" under the
+// armband. In Photoshop, run File > Scripts > Browse… and pick this file,
+// then pick one or more of the downloaded order files. For each one the
+// script opens the right master (5cm or 8cm), saves it straight away as a
+// new file in the club's folder (so the master is never touched), then:
+//   - shows the customer's design and hides the others
+//   - sets the BG and Pattern colours (their Color Overlays)
+//   - switches on the right size marker in each band row it fills
+//   - sets the "C" text: words, font, colour, size, place, angle
+//   - places each badge as a smart object where the customer put it
+//   - fills a second (or third, on 5cm) row when the order is for more
+//     than one band.
+// Then it saves, leaves the file open for tidying, and lists anything it
+// could not do.
+//
+// Written for Nick's "5cm Armband V5.psd" and "8cm Armband V5.psd", 3 Nov 2026.
+// The order file comes from includes/customiser-photoshop.php.
+
+#target photoshop
+app.bringToFront();
+
+(function () {
+    var SCRIPT = 'BEspoke Order';
+    var SETTINGS = new File(Folder.userData + '/BEspoke Order settings.txt');
+    var DEFAULT_MASTERS = '//DS718/nld/BEspoke/BEspokesports Web/BEspoke Customiser';
+    var MASTER_NAME = { 5: '5cm Armband V5.psd', 8: '8cm Armband V5.psd' };
+    // Website design names that differ from the master's group names.
+    var ALIASES = { retro: 'retropompey', side: 'teamside' };
+    var A4_CM = 29.7;
+    var fontCache = {};   // font name → PostScript name, filled as fonts are looked up
+
+    function cTID(s) { return charIDToTypeID(s); }
+    function sTID(s) { return stringIDToTypeID(s); }
+    function trim(s) { return String(s).replace(/^\s+|\s+$/g, ''); }
+    function norm(s) { return String(s).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+    // ── Settings: where the masters live, and where club folders go ─────────
+    function readSettings() {
+        var out = {};
+        if (SETTINGS.exists && SETTINGS.open('r')) {
+            SETTINGS.encoding = 'UTF-8';
+            while (!SETTINGS.eof) {
+                var line = SETTINGS.readln();
+                var i = line.indexOf('=');
+                if (i > 0) out[trim(line.slice(0, i))] = trim(line.slice(i + 1));
+            }
+            SETTINGS.close();
+        }
+        return out;
+    }
+    function writeSettings(s) {
+        SETTINGS.encoding = 'UTF-8';
+        if (!SETTINGS.open('w')) return;
+        for (var k in s) if (s.hasOwnProperty(k)) SETTINGS.writeln(k + '=' + s[k]);
+        SETTINGS.close();
+    }
+
+    var settings = readSettings();
+    var masters = new Folder(settings.masters || DEFAULT_MASTERS);
+    if (!new File(masters.fsName + '/' + MASTER_NAME[8]).exists) {
+        masters = Folder.selectDialog('Choose the folder with "5cm Armband V5.psd" and "8cm Armband V5.psd"');
+        if (!masters) return;
+    }
+    var clubsRoot = settings.clubs ? new Folder(settings.clubs) : null;
+    if (!clubsRoot || !clubsRoot.exists) {
+        clubsRoot = Folder.selectDialog('Choose the folder your club folders go in');
+        if (!clubsRoot) return;
+    }
+    settings.masters = masters.fsName;
+    settings.clubs = clubsRoot.fsName;
+    writeSettings(settings);
+
+    var picked = File.openDialog('Choose the order files to build', 'Order files:*.json', true);
+    if (!picked) return;
+    if (!(picked instanceof Array)) picked = [picked];
+
+    var report = [];
+    var oldRuler = app.preferences.rulerUnits;
+    var oldType = app.preferences.typeUnits;
+    app.preferences.rulerUnits = Units.PIXELS;
+    app.preferences.typeUnits = TypeUnits.PIXELS;
+    try {
+        for (var i = 0; i < picked.length; i++) {
+            var notes = [];
+            var saved = '';
+            try {
+                saved = build(picked[i], notes);
+            } catch (e) {
+                notes.push('Stopped: ' + e.message + (e.line ? ' (script line ' + e.line + ')' : ''));
+            }
+            report.push(decodeURI(picked[i].name) + (saved ? '\n  Saved as ' + saved : '') +
+                (notes.length ? '\n  - ' + notes.join('\n  - ') : '\n  All done.'));
+        }
+    } finally {
+        app.preferences.rulerUnits = oldRuler;
+        app.preferences.typeUnits = oldType;
+    }
+    alert(SCRIPT + '\n\n' + report.join('\n\n'));
+
+    // ── One order file ────────────────────────────────────────────────────────
+    function build(file, notes) {
+        var order = readOrder(file);
+        var thick = order.thickness === 8 ? 8 : 5;
+        var master = new File(masters.fsName + '/' + MASTER_NAME[thick]);
+        if (!master.exists) throw new Error('Cannot find ' + MASTER_NAME[thick]);
+
+        var doc = app.open(master);
+        var out = outputFile(order);
+        doc.saveAs(out, new PhotoshopSaveOptions(), false, Extension.LOWERCASE);
+
+        var band = findBandGroup(doc);
+        if (!band) throw new Error('Cannot find the band group (the one holding the designs)');
+        var tiers = findTiers(doc);
+        if (!tiers.length) throw new Error('Cannot find the TIER ONE / TIER TWO groups');
+
+        var row = rowBox(tiers[0], doc);
+        var bandLen = Math.min(order.size_cm || A4_CM, A4_CM) / 2.54 * doc.resolution;
+        var geo = { cx: doc.width.as('px') / 2, cy: row.top + row.height / 2, half: bandLen / 2, height: row.height };
+
+        // Design and colours
+        var group = showDesign(band, order, notes);
+        if (group) colourDesign(group, order, notes);
+
+        // Text
+        var cLayer = findChild(band, 'C', 'text');
+        if (cLayer) {
+            var boxes = order.text_boxes || [];
+            for (var b = 0; b < boxes.length; b++) {
+                var copy = cLayer.duplicate();
+                copy.name = 'Text: ' + boxes[b].text;
+                setText(copy, boxes[b], geo, notes);
+            }
+            if (order.text) setText(cLayer, order.text, geo, notes);
+            else cLayer.visible = false;
+        } else if (order.text || (order.text_boxes && order.text_boxes.length)) {
+            notes.push('No "C" text layer in the band group, so the text was not set');
+        }
+
+        // Badges, above the design and under the text
+        placeBadges(doc, band, group, order, geo, notes);
+
+        // Rows: one band per row, up to as many rows as the sheet has
+        var qty = Math.max(1, order.quantity || 1);
+        var rows = Math.min(qty, tiers.length);
+        for (var r = 0; r < tiers.length; r++) {
+            tiers[r].visible = r < rows;
+            if (r < rows) showSize(tiers[r], order.size_cm, notes);
+        }
+        for (r = 1; r < rows; r++) {
+            var next = rowBox(tiers[r], doc);
+            var dup = band.duplicate();
+            dup.translate(0, next.top - row.top);
+        }
+        if (qty > tiers.length) {
+            notes.push('The order is for ' + qty + ' bands and this sheet holds ' + tiers.length + ': print it ' +
+                Math.ceil(qty / tiers.length) + ' times, or untick rows on the last one');
+        }
+        if (order.notes) notes.push('Customer note: ' + order.notes);
+
+        doc.save();
+        return out.fsName;
+    }
+
+    function readOrder(file) {
+        file.encoding = 'UTF-8';
+        if (!file.open('r')) throw new Error('Cannot open the order file');
+        var text = file.read();
+        file.close();
+        var order;
+        try { order = eval('(' + text + ')'); } catch (e) { throw new Error('The order file is damaged'); }
+        if (!order || order.format !== 'bespoke-photoshop-1') throw new Error('This is not a BEspoke order file');
+        return order;
+    }
+
+    // <club folder>/<order> <design> <size>cm.psd, never over an existing file
+    function outputFile(order) {
+        var club = trim(String(order.club || 'No club').replace(/[\\\/:*?"<>|]/g, ' ')) || 'No club';
+        var folder = new Folder(clubsRoot.fsName + '/' + club);
+        if (!folder.exists) folder.create();
+        var stem = order.order + ' ' + order.design.label + ' ' + order.size_cm + 'cm ' + order.thickness + 'cm band';
+        stem = stem.replace(/[\\\/:*?"<>|]/g, ' ');
+        var f = new File(folder.fsName + '/' + stem + '.psd');
+        for (var n = 2; f.exists; n++) f = new File(folder.fsName + '/' + stem + ' (' + n + ').psd');
+        return f;
+    }
+
+    // ── Finding things in the master ─────────────────────────────────────────
+    // The band group is the one whose children are mostly design groups.
+    function findBandGroup(parent) {
+        for (var i = 0; i < parent.layerSets.length; i++) {
+            var g = parent.layerSets[i];
+            if (g.layerSets.length > 10) return g;
+            var deeper = findBandGroup(g);
+            if (deeper) return deeper;
+        }
+        return null;
+    }
+    function findTiers(doc) {
+        var names = ['TIER ONE', 'TIER TWO', 'TIER THREE'];
+        var out = [];
+        for (var n = 0; n < names.length; n++) {
+            for (var i = 0; i < doc.layerSets.length; i++) {
+                if (norm(doc.layerSets[i].name) === norm(names[n])) { out.push(doc.layerSets[i]); break; }
+            }
+        }
+        return out;
+    }
+    // A row's band area: the bounds of its size markers (the 16/20/24 smart objects)
+    function rowBox(tier, doc) {
+        for (var i = 0; i < tier.artLayers.length; i++) {
+            var l = tier.artLayers[i];
+            if (l.kind === LayerKind.SMARTOBJECT) {
+                var b = l.bounds;
+                return { top: b[1].as('px'), height: b[3].as('px') - b[1].as('px') };
+            }
+        }
+        throw new Error('Cannot find the 16/20/24 markers in ' + tier.name);
+    }
+    function findChild(parent, name, kind) {
+        for (var i = 0; i < parent.artLayers.length; i++) {
+            var l = parent.artLayers[i];
+            if (norm(l.name) === norm(name) && (kind !== 'text' || l.kind === LayerKind.TEXT)) return l;
+        }
+        return null;
+    }
+
+    // ── Design and colours ────────────────────────────────────────────────────
+    function showDesign(band, order, notes) {
+        var want = [norm(order.design.label), norm(order.design.slug)];
+        if (ALIASES[want[0]]) want.push(ALIASES[want[0]]);
+        if (ALIASES[want[1]]) want.push(ALIASES[want[1]]);
+        var found = null;
+        for (var i = 0; i < band.layerSets.length; i++) {
+            var g = band.layerSets[i];
+            var n = norm(g.name);
+            var hit = false;
+            for (var w = 0; w < want.length; w++) if (want[w] && n === want[w]) hit = true;
+            if (hit && !found) found = g;
+            g.visible = false;
+        }
+        if (found) found.visible = true;
+        else notes.push('Design "' + order.design.label + '" is not in this master, so no design is showing');
+        return found;
+    }
+    function colourDesign(group, order, notes) {
+        var bg = order.colours.background, pat = order.colours.pattern;
+        if (order.colours.background_gradient) {
+            notes.push('The background was a gradient (' + order.colours.background_gradient.from + ' to ' +
+                order.colours.background_gradient.to + '); it has been set to the first colour');
+            bg = order.colours.background_gradient.from;
+        }
+        if (order.colours.pattern_gradient) {
+            notes.push('The pattern was a gradient (' + order.colours.pattern_gradient.from + ' to ' +
+                order.colours.pattern_gradient.to + '); it has been set to the first colour');
+            pat = order.colours.pattern_gradient.from;
+        }
+        var layers = allLayers(group);
+        for (var i = 0; i < layers.length; i++) {
+            var l = layers[i];
+            var n = norm(l.name);
+            var colour = n === 'bg' ? bg : (n.indexOf('pattern') >= 0 ? pat : '');
+            if (!colour || !l.visible) continue;
+            if (!setOverlay(l, hexToRgb(colour))) notes.push('"' + l.name + '" in ' + group.name + ' has no Color Overlay, so it kept its colour');
+        }
+    }
+    function allLayers(set) {
+        var out = [];
+        for (var i = 0; i < set.layers.length; i++) {
+            var l = set.layers[i];
+            if (l.typename === 'LayerSet') out = out.concat(allLayers(l));
+            else out.push(l);
+        }
+        return out;
+    }
+    function hexToRgb(hex) {
+        hex = String(hex).replace('#', '');
+        if (hex.length === 3) hex = hex.charAt(0) + hex.charAt(0) + hex.charAt(1) + hex.charAt(1) + hex.charAt(2) + hex.charAt(2);
+        return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+    }
+    // Change the colour of the layer's Color Overlay, keeping its other effects.
+    function setOverlay(layer, rgb) {
+        var wasVisible = layer.visible;
+        app.activeDocument.activeLayer = layer;
+        layer.visible = wasVisible;
+        var ref = new ActionReference();
+        ref.putEnumerated(cTID('Lyr '), cTID('Ordn'), cTID('Trgt'));
+        var desc = executeActionGet(ref);
+        if (!desc.hasKey(sTID('layerEffects'))) return false;
+        var fx = desc.getObjectValue(sTID('layerEffects'));
+        var col = new ActionDescriptor();
+        col.putDouble(cTID('Rd  '), rgb[0]);
+        col.putDouble(cTID('Grn '), rgb[1]);
+        col.putDouble(cTID('Bl  '), rgb[2]);
+        var done = false;
+        if (fx.hasKey(sTID('solidFillMulti'))) {
+            var list = fx.getList(sTID('solidFillMulti'));
+            var fresh = new ActionList();
+            for (var i = 0; i < list.count; i++) {
+                var one = list.getObjectValue(i);
+                if (!done && one.getBoolean(sTID('enabled'))) { one.putObject(sTID('color'), sTID('RGBColor'), col); done = true; }
+                fresh.putObject(sTID('solidFill'), one);
+            }
+            fx.putList(sTID('solidFillMulti'), fresh);
+        } else if (fx.hasKey(sTID('solidFill'))) {
+            var so = fx.getObjectValue(sTID('solidFill'));
+            if (so.getBoolean(sTID('enabled'))) {
+                so.putObject(sTID('color'), sTID('RGBColor'), col);
+                fx.putObject(sTID('solidFill'), sTID('solidFill'), so);
+                done = true;
+            }
+        }
+        if (!done) return false;
+        var set = new ActionDescriptor();
+        var target = new ActionReference();
+        target.putProperty(cTID('Prpr'), cTID('Lefx'));
+        target.putEnumerated(cTID('Lyr '), cTID('Ordn'), cTID('Trgt'));
+        set.putReference(cTID('null'), target);
+        set.putObject(cTID('T   '), cTID('Lefx'), fx);
+        executeAction(cTID('setd'), set, DialogModes.NO);
+        return true;
+    }
+
+    // ── Size markers: 16/20/24 are smart objects, 28/32/36 are text ─────────
+    function showSize(tier, size, notes) {
+        var hit = false;
+        for (var i = 0; i < tier.artLayers.length; i++) {
+            var l = tier.artLayers[i];
+            var on = trim(l.name) === String(size);
+            l.visible = on;
+            if (on) hit = true;
+        }
+        if (!hit) notes.push('No ' + size + 'cm marker in ' + tier.name);
+    }
+
+    // ── Text ────────────────────────────────────────────────────────────────
+    function setText(layer, t, geo, notes) {
+        layer.visible = true;
+        var ti = layer.textItem;
+        ti.contents = t.text;
+        var font = findFont(t.font);
+        if (font) ti.font = font;
+        else if (t.font) notes.push('Font "' + t.font + '" is not installed, so "' + t.text + '" kept the master\'s font');
+        if (t.s > 0) ti.size = new UnitValue(t.s * geo.height, 'px');
+        ti.justification = Justification.CENTER;
+        if (t.colour && !setOverlay(layer, hexToRgb(t.colour))) {
+            var c = new SolidColor();
+            var rgb = hexToRgb(t.colour);
+            c.rgb.red = rgb[0]; c.rgb.green = rgb[1]; c.rgb.blue = rgb[2];
+            ti.color = c;
+        }
+        moveCentre(layer, geo.cx + t.fx * geo.half, geo.cy + t.fy * geo.height);
+        if (t.rotation) layer.rotate(t.rotation, AnchorPosition.MIDDLECENTER);
+    }
+    function findFont(label) {
+        if (!label) return '';
+        var want = norm(label);
+        if (fontCache[want] !== undefined) return fontCache[want];
+        var best = '';
+        for (var i = 0; i < app.fonts.length; i++) {
+            var f = app.fonts[i];
+            if (norm(f.family) === want || norm(f.name) === want || norm(f.postScriptName) === want) {
+                if (!best || /regular/i.test(f.style)) best = f.postScriptName;
+            }
+        }
+        fontCache[want] = best;
+        return best;
+    }
+
+    // ── Badges ──────────────────────────────────────────────────────────────
+    function placeBadges(doc, band, group, order, geo, notes) {
+        var badges = order.badges || [];
+        var files = {};
+        for (var key in order.images) {
+            if (!order.images.hasOwnProperty(key)) continue;
+            var img = order.images[key];
+            if (!img.data) { notes.push('The ' + (key === 'club' ? 'club badge' : 'second badge') + ' picture could not be read from the website'); continue; }
+            var ext = (String(img.filename).match(/\.[a-z0-9]+$/i) || ['.png'])[0];
+            var f = new File(Folder.temp + '/bespoke-badge-' + order.order + '-' + key + ext);
+            f.encoding = 'BINARY';
+            f.open('w');
+            f.write(base64Decode(img.data));
+            f.close();
+            files[key] = f;
+        }
+        for (var i = 0; i < badges.length; i++) {
+            var b = badges[i];
+            if (!files[b.image]) continue;
+            // Placed layers land above the selected one: the design group, so
+            // badges sit inside the band group, over the design, under the "C".
+            if (group) doc.activeLayer = group; else doc.activeLayer = band.layers[band.layers.length - 1];
+            var layer = placeFile(files[b.image]);
+            layer.name = (b.spot === 'badgeL' ? 'Badge left' : 'Badge right') + (b.image === 'second' ? ' (second picture)' : '');
+            var bounds = layer.bounds;
+            var w = bounds[2].as('px') - bounds[0].as('px');
+            var h = bounds[3].as('px') - bounds[1].as('px');
+            var want = b.s * geo.height;
+            if (w > 0 && h > 0 && want > 0) {
+                var pct = want / Math.max(w, h) * 100;
+                layer.resize(pct, pct, AnchorPosition.MIDDLECENTER);
+            }
+            moveCentre(layer, geo.cx + b.fx * geo.half, geo.cy + b.fy * geo.height);
+            if (b.rotation) layer.rotate(b.rotation, AnchorPosition.MIDDLECENTER);
+            if (Math.abs(b.fx) > 0.97) notes.push(layer.name + ' sits right at the end of the band: check it');
+        }
+    }
+    function placeFile(file) {
+        var d = new ActionDescriptor();
+        d.putPath(cTID('null'), file);
+        d.putEnumerated(cTID('FTcs'), cTID('QCSt'), cTID('Qcsa'));
+        var o = new ActionDescriptor();
+        o.putUnitDouble(cTID('Hrzn'), cTID('#Pxl'), 0);
+        o.putUnitDouble(cTID('Vrtc'), cTID('#Pxl'), 0);
+        d.putObject(cTID('Ofst'), cTID('Ofst'), o);
+        executeAction(cTID('Plc '), d, DialogModes.NO);
+        return app.activeDocument.activeLayer;
+    }
+    function moveCentre(layer, x, y) {
+        var b = layer.boundsNoEffects || layer.bounds;
+        var cx = (b[0].as('px') + b[2].as('px')) / 2;
+        var cy = (b[1].as('px') + b[3].as('px')) / 2;
+        layer.translate(new UnitValue(x - cx, 'px'), new UnitValue(y - cy, 'px'));
+    }
+    function base64Decode(s) {
+        var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+        var map = {};
+        for (var i = 0; i < 64; i++) map[chars.charAt(i)] = i;
+        s = String(s).replace(/[^A-Za-z0-9+\/]/g, '');
+        var out = [], chunk = [];
+        for (var p = 0; p + 3 < s.length + 3; p += 4) {
+            var a = map[s.charAt(p)], b = map[s.charAt(p + 1)], c = map[s.charAt(p + 2)], d = map[s.charAt(p + 3)];
+            if (a === undefined || b === undefined) break;
+            chunk.push(String.fromCharCode((a << 2) | (b >> 4)));
+            if (c !== undefined) chunk.push(String.fromCharCode(((b & 15) << 4) | (c >> 2)));
+            if (d !== undefined) chunk.push(String.fromCharCode(((c & 3) << 6) | d));
+            if (chunk.length > 8000) { out.push(chunk.join('')); chunk = []; }
+        }
+        out.push(chunk.join(''));
+        return out.join('');
+    }
+})();

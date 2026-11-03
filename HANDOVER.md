@@ -1569,6 +1569,13 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.0 — armband orders download for Photoshop (3 Nov).** `includes/customiser-photoshop.php` adds a
+  "Download for Photoshop" button under each single-sided armband line on the order screen. It saves one
+  `.json` file holding the design, colours, size, thickness, text and both badge spots, with the badge pictures
+  inside it. Positions go out as fractions of the preview's flat band strip (x 44–1155, y 137–436 of 1200,
+  measured from `armbands-mask.png`), so the script can lay them on any band length. `tools/photoshop/BEspoke Order.jsx`
+  reads that file into Nick's 5cm / 8cm master PSDs on the NAS. The second badge spot's position is now saved
+  (`badge2.x` / `badge2.y`); older orders mirror the club badge.
 - **1.4.10 — size names translate (31 Oct).** The size button's big label and the review line go through `bespokeSizeName()`, which reuses the Small / Medium / Large wording;
   `data-size` and `S.padSize` stay English, so orders are unchanged. 1.4.9's new labels were then saved by hand in all
   five languages: a new gettext row is English on first load, then machine translated badly, and no value may hold `&`

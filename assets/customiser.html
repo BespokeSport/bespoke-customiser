@@ -9984,6 +9984,13 @@ function _bespokeCommitAddToCart(cfg, btn, insideFace) {
     formData.append('bespoke_badge_x',       _clubPos.x);
     formData.append('bespoke_badge_y',       _clubPos.y);
     formData.append('bespoke_badge_size',    S.badgeSize);
+    // The second badge spot's own position (armbands), so the Photoshop
+    // export puts it where the customer did instead of mirroring the first.
+    var _otherPos = S.pos[bespokeBadgeSpotKeys().other];
+    if (_otherPos) {
+      formData.append('bespoke_badge2_x', _otherPos.x);
+      formData.append('bespoke_badge2_y', _otherPos.y);
+    }
     formData.append('bespoke_name_x',        S.pos.nameL.x);
     formData.append('bespoke_name_y',        S.pos.nameL.y);
     formData.append('bespoke_name_size',     S.nameSize);

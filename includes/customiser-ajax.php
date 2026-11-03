@@ -1257,6 +1257,11 @@ function bespoke_handle_add_to_cart() {
                 // badge on the right. Orders from before 21 Sep 2026 have no
                 // swap, which is what they meant.
                 'swap'     => ( $_POST['bespoke_badge2_swap'] ?? '' ) === '1',
+                // Where the second spot sits, in the preview's 1200-unit
+                // space. Orders from before 3 Nov 2026 have none, and the
+                // Photoshop export mirrors the club badge for them.
+                'x'        => isset( $_POST['bespoke_badge2_x'] ) ? floatval( $_POST['bespoke_badge2_x'] ) : null,
+                'y'        => isset( $_POST['bespoke_badge2_y'] ) ? floatval( $_POST['bespoke_badge2_y'] ) : null,
             ],
 
             // ── Running tags: does the pair match, and the left tag if not ────
