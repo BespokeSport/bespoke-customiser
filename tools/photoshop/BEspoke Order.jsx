@@ -75,8 +75,13 @@ app.bringToFront();
     var report = [];
     var oldRuler = app.preferences.rulerUnits;
     var oldType = app.preferences.typeUnits;
+    var oldDialogs = app.displayDialogs;
     app.preferences.rulerUnits = Units.PIXELS;
-    app.preferences.typeUnits = TypeUnits.PIXELS;
+    // Text sizes are set in points (px × 72 ÷ resolution): a pixel size on a
+    // 300 ppi file is not reliably read as pixels.
+    app.preferences.typeUnits = TypeUnits.POINTS;
+    // Photoshop's own error boxes would stop the run; the report says instead.
+    app.displayDialogs = DialogModes.NO;
     try {
         for (var i = 0; i < picked.length; i++) {
             var notes = [];
@@ -92,6 +97,7 @@ app.bringToFront();
     } finally {
         app.preferences.rulerUnits = oldRuler;
         app.preferences.typeUnits = oldType;
+        app.displayDialogs = oldDialogs;
     }
     alert(SCRIPT + '\n\n' + report.join('\n\n'));
 
@@ -113,29 +119,42 @@ app.bringToFront();
 
         var row = rowBox(tiers[0], doc);
         var bandLen = Math.min(order.size_cm || A4_CM, A4_CM) / 2.54 * doc.resolution;
-        var geo = { cx: doc.width.as('px') / 2, cy: row.top + row.height / 2, half: bandLen / 2, height: row.height };
+        var geo = { cx: doc.width.as('px') / 2, cy: row.top + row.height / 2, half: bandLen / 2, height: row.height, res: doc.resolution };
+
+        // Each part on its own, so one that goes wrong is reported by name
+        // and the rest of the order still gets built.
+        function step(name, fn) {
+            try { fn(); } catch (e) { notes.push(name + ' went wrong: ' + e.message + (e.line ? ' (script line ' + e.line + ')' : '')); }
+        }
 
         // Design and colours
-        var group = showDesign(band, order, notes);
-        if (group) colourDesign(group, order, notes);
+        var group = null;
+        step('The design', function () {
+            group = showDesign(band, order, notes);
+            if (group) colourDesign(group, order, notes);
+        });
 
         // Text
         var cLayer = findChild(band, 'C', 'text');
         if (cLayer) {
             var boxes = order.text_boxes || [];
             for (var b = 0; b < boxes.length; b++) {
-                var copy = cLayer.duplicate();
-                copy.name = 'Text: ' + boxes[b].text;
-                setText(copy, boxes[b], geo, notes);
+                (function (box) {
+                    step('The text "' + box.text + '"', function () {
+                        var copy = cLayer.duplicate();
+                        copy.name = 'Text: ' + box.text;
+                        setText(copy, box, geo, notes);
+                    });
+                })(boxes[b]);
             }
-            if (order.text) setText(cLayer, order.text, geo, notes);
+            if (order.text) step('The text "' + order.text.text + '"', function () { setText(cLayer, order.text, geo, notes); });
             else cLayer.visible = false;
         } else if (order.text || (order.text_boxes && order.text_boxes.length)) {
             notes.push('No "C" text layer in the band group, so the text was not set');
         }
 
         // Badges, above the design and under the text
-        placeBadges(doc, band, group, order, geo, notes);
+        placeBadges(doc, band, group, order, geo, notes, step);
 
         // Rows: one band per row, up to as many rows as the sheet has
         var qty = Math.max(1, order.quantity || 1);
@@ -332,12 +351,24 @@ app.bringToFront();
     function setText(layer, t, geo, notes) {
         layer.visible = true;
         var ti = layer.textItem;
+        var oldFont = ti.font, oldSize = ti.size;
         ti.contents = t.text;
         var font = findFont(t.font);
         if (font) ti.font = font;
         else if (t.font) notes.push('Font "' + t.font + '" is not installed, so "' + t.text + '" kept the master\'s font');
-        if (t.s > 0) ti.size = new UnitValue(t.s * geo.height, 'px');
+        if (t.s > 0) ti.size = new UnitValue(t.s * geo.height * 72 / geo.res, 'pt');
         ti.justification = Justification.CENTER;
+        // A font or size Photoshop can't draw leaves the layer blank, and a
+        // blank layer can't be moved. Step back until it draws.
+        if (isBlank(layer) && font) {
+            ti.font = oldFont;
+            notes.push('"' + t.text + '" came out blank in ' + t.font + ' (' + font + '), so it uses the master\'s font');
+        }
+        if (isBlank(layer) && t.s > 0) {
+            ti.size = oldSize;
+            notes.push('"' + t.text + '" came out blank at ' + Math.round(t.s * geo.height) + 'px, so it kept the master\'s size');
+        }
+        if (isBlank(layer)) throw new Error('it came out blank (font ' + ti.font + ')');
         if (t.colour && !setOverlay(layer, hexToRgb(t.colour))) {
             var c = new SolidColor();
             var rgb = hexToRgb(t.colour);
@@ -363,7 +394,7 @@ app.bringToFront();
     }
 
     // ── Badges ──────────────────────────────────────────────────────────────
-    function placeBadges(doc, band, group, order, geo, notes) {
+    function placeBadges(doc, band, group, order, geo, notes, step) {
         var badges = order.badges || [];
         var files = {};
         for (var key in order.images) {
@@ -379,24 +410,29 @@ app.bringToFront();
             files[key] = f;
         }
         for (var i = 0; i < badges.length; i++) {
-            var b = badges[i];
-            if (!files[b.image]) continue;
-            // Placed layers land above the selected one: the design group, so
-            // badges sit inside the band group, over the design, under the "C".
-            if (group) doc.activeLayer = group; else doc.activeLayer = band.layers[band.layers.length - 1];
-            var layer = placeFile(files[b.image]);
-            layer.name = (b.spot === 'badgeL' ? 'Badge left' : 'Badge right') + (b.image === 'second' ? ' (second picture)' : '');
-            var bounds = layer.bounds;
-            var w = bounds[2].as('px') - bounds[0].as('px');
-            var h = bounds[3].as('px') - bounds[1].as('px');
-            var want = b.s * geo.height;
-            if (w > 0 && h > 0 && want > 0) {
-                var pct = want / Math.max(w, h) * 100;
-                layer.resize(pct, pct, AnchorPosition.MIDDLECENTER);
-            }
-            moveCentre(layer, geo.cx + b.fx * geo.half, geo.cy + b.fy * geo.height);
-            if (b.rotation) layer.rotate(b.rotation, AnchorPosition.MIDDLECENTER);
-            if (Math.abs(b.fx) > 0.97) notes.push(layer.name + ' sits right at the end of the band: check it');
+            (function (b) {
+                if (!files[b.image]) return;
+                var label = b.spot === 'badgeL' ? 'Badge left' : 'Badge right';
+                step('The ' + label.toLowerCase(), function () {
+                    // Placed layers land above the selected one: the design group, so
+                    // badges sit inside the band group, over the design, under the "C".
+                    if (group) doc.activeLayer = group; else doc.activeLayer = band.layers[band.layers.length - 1];
+                    var layer = placeFile(files[b.image]);
+                    layer.name = label + (b.image === 'second' ? ' (second picture)' : '');
+                    if (isBlank(layer)) throw new Error('the picture placed as an empty layer');
+                    var bounds = layer.bounds;
+                    var w = bounds[2].as('px') - bounds[0].as('px');
+                    var h = bounds[3].as('px') - bounds[1].as('px');
+                    var want = b.s * geo.height;
+                    if (want > 0) {
+                        var pct = want / Math.max(w, h) * 100;
+                        layer.resize(pct, pct, AnchorPosition.MIDDLECENTER);
+                    }
+                    moveCentre(layer, geo.cx + b.fx * geo.half, geo.cy + b.fy * geo.height);
+                    if (b.rotation) layer.rotate(b.rotation, AnchorPosition.MIDDLECENTER);
+                    if (Math.abs(b.fx) > 0.97) notes.push(layer.name + ' sits right at the end of the band: check it');
+                });
+            })(badges[i]);
         }
     }
     function placeFile(file) {
@@ -410,7 +446,12 @@ app.bringToFront();
         executeAction(cTID('Plc '), d, DialogModes.NO);
         return app.activeDocument.activeLayer;
     }
+    function isBlank(layer) {
+        var b = layer.bounds;
+        return b[2].as('px') - b[0].as('px') <= 0 || b[3].as('px') - b[1].as('px') <= 0;
+    }
     function moveCentre(layer, x, y) {
+        if (isBlank(layer)) throw new Error('"' + layer.name + '" is blank, so it could not be moved');
         var b = layer.boundsNoEffects || layer.bounds;
         var cx = (b[0].as('px') + b[2].as('px')) / 2;
         var cy = (b[1].as('px') + b[3].as('px')) / 2;
