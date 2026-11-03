@@ -159,17 +159,31 @@ app.bringToFront();
         // Changing the "C" itself left it blank in Photoshop (order 7731,
         // 3 Nov 2026), even back in its own font and size.
         var cLayer = findChild(band, 'C', 'text');
-        var texts = (order.text_boxes || []).slice(0);
-        if (order.text) texts.push(order.text);
-        for (var t = 0; t < texts.length; t++) {
+        // The main text keeps the height of the master's "C", which already
+        // allows for the bleed: the customer's bigger "C" ran too close to the
+        // band's edge (Nick, 3 Nov 2026). Only its place comes from the order.
+        var masterH = 0;
+        if (cLayer) {
+            var cb = cLayer.boundsNoEffects || cLayer.bounds;
+            masterH = cb[3].as('px') - cb[1].as('px');
+        }
+        var mainText = null;
+        var boxes = order.text_boxes || [];
+        for (var t = 0; t < boxes.length; t++) {
             (function (piece) {
-                step('The text "' + piece.text + '"', function () { makeText(band, cLayer, piece, geo, notes); });
-            })(texts[t]);
+                step('The text "' + piece.text + '"', function () { makeText(band, cLayer, piece, geo, notes, null); });
+            })(boxes[t]);
+        }
+        if (order.text) {
+            step('The text "' + order.text.text + '"', function () {
+                mainText = makeText(band, cLayer, order.text, geo, notes, { height: masterH, width: geo.half * 1.2 });
+            });
         }
         if (cLayer) cLayer.visible = false;
 
-        // Badges, above the design and under the text
-        placeBadges(doc, band, group, order, geo, notes, step);
+        // Badges, above the design and under the text, moved out if they touch it
+        var badgeLayers = placeBadges(doc, band, group, order, geo, notes, step);
+        step('Spacing the badges', function () { spaceBadges(badgeLayers, mainText, geo, order, notes); });
 
         // Rows: one band per row, up to as many rows as the sheet has
         var qty = Math.max(1, order.quantity || 1);
@@ -374,7 +388,9 @@ app.bringToFront();
     // One piece of text as a new point-text layer at the top of the band
     // group, centred on its spot. Placed by its baseline first, which needs
     // no measuring; then, if Photoshop can measure it, centred exactly.
-    function makeText(band, style, t, geo, notes) {
+    // fit (main text only): { height, width } in px — scale the text so its
+    // letters stand that tall, but no wider than width.
+    function makeText(band, style, t, geo, notes, fit) {
         var layer = band.artLayers.add();
         layer.kind = LayerKind.TEXT;
         layer.name = t.text;
@@ -394,6 +410,16 @@ app.bringToFront();
         var x = geo.cx + t.fx * geo.half, y = geo.cy + t.fy * geo.height;
         // Capitals sit about 0.7 of the size tall, so the baseline is ~0.35 below the middle.
         ti.position = [new UnitValue(x, 'px'), new UnitValue(y + px * 0.35, 'px')];
+        if (fit && fit.height > 0 && !isBlank(layer)) {
+            var nb = layer.boundsNoEffects || layer.bounds;
+            var h = nb[3].as('px') - nb[1].as('px'), w = nb[2].as('px') - nb[0].as('px');
+            if (h > 0 && w > 0) {
+                var ratio = fit.height / h;
+                if (fit.width > 0 && w * ratio > fit.width) ratio = fit.width / w;
+                px = px * ratio;
+                ti.size = new UnitValue(px * 72 / geo.res, 'pt');
+            }
+        }
         if (style) copyStyle(style, layer);
         if (t.colour && !setOverlay(layer, hexToRgb(t.colour))) {
             var c = new SolidColor();
@@ -453,8 +479,10 @@ app.bringToFront();
     }
 
     // ── Badges ──────────────────────────────────────────────────────────────
+    // Returns the badge layers it placed.
     function placeBadges(doc, band, group, order, geo, notes, step) {
         var badges = order.badges || [];
+        var placed = [];
         var files = {};
         for (var key in order.images) {
             if (!order.images.hasOwnProperty(key)) continue;
@@ -490,9 +518,40 @@ app.bringToFront();
                     moveCentre(layer, geo.cx + b.fx * geo.half, geo.cy + b.fy * geo.height);
                     if (b.rotation) layer.rotate(b.rotation, AnchorPosition.MIDDLECENTER);
                     if (Math.abs(b.fx) > 0.97) notes.push(layer.name + ' sits right at the end of the band: check it');
+                    placed.push(layer);
                 });
             })(badges[i]);
         }
+        return placed;
+    }
+    // A badge that touches the main text moves out to leave a 3mm gap, but
+    // no nearer than 3mm to the band's end (Nick, 3 Nov 2026: on short bands
+    // the customer's spacing squeezes the badges onto the "C").
+    function spaceBadges(layers, text, geo, order, notes) {
+        if (!text || !layers.length || isBlank(text)) return;
+        var mm = geo.res / 25.4, gap = 3 * mm, edge = 3 * mm;
+        var tb = pxBounds(text.bounds);
+        var bandL = geo.cx - geo.half + edge, bandR = geo.cx + geo.half - edge;
+        for (var i = 0; i < layers.length; i++) {
+            var layer = layers[i];
+            var b = pxBounds(layer.bounds);
+            if (b[3] <= tb[1] || b[1] >= tb[3]) continue;            // above or below the text
+            if (b[2] <= tb[0] - gap || b[0] >= tb[2] + gap) continue; // already clear
+            var left = (b[0] + b[2]) / 2 < (tb[0] + tb[2]) / 2;
+            var dx = left ? (tb[0] - gap) - b[2] : (tb[2] + gap) - b[0];
+            if (left) dx = Math.max(dx, Math.min(0, bandL - b[0]));
+            else dx = Math.min(dx, Math.max(0, bandR - b[2]));
+            if (dx) layer.translate(new UnitValue(dx, 'px'), new UnitValue(0, 'px'));
+            var nb = pxBounds(layer.bounds);
+            if (left ? nb[2] > tb[0] : nb[0] < tb[2]) {
+                notes.push(layer.name + ' still touches the "' + text.name + '": there is no more room on a ' + order.size_cm + 'cm band');
+            } else if (dx) {
+                notes.push(layer.name + ' moved out ' + Math.round(Math.abs(dx) / mm) + 'mm to clear the "' + text.name + '"');
+            }
+        }
+    }
+    function pxBounds(b) {
+        return [b[0].as('px'), b[1].as('px'), b[2].as('px'), b[3].as('px')];
     }
     function placeFile(file) {
         var d = new ActionDescriptor();
