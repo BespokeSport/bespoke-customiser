@@ -17,6 +17,12 @@
 // Then it saves, leaves the file open for tidying, and lists anything it
 // could not do.
 //
+// Many orders at once: tick them on the Orders list and choose Bulk actions >
+// "Download armbands for Photoshop". Pick that one file and the script files
+// each order into its club's folder under the Orders folder (making one if no
+// folder matches), saves the order and badge there, builds it, saves and
+// closes it, skips any already built, and reports at the end.
+//
 // Written for Nick's "5cm Armband V5.psd" and "8cm Armband V5.psd", 3 Nov 2026.
 // The order file comes from includes/customiser-photoshop.php.
 
@@ -27,6 +33,7 @@ app.bringToFront();
     var SCRIPT = 'BEspoke Order';
     var SETTINGS = new File(Folder.userData + '/BEspoke Order settings.txt');
     var DEFAULT_MASTERS = '//DS718/nld/BEspoke/BEspokesports Web/BEspoke Customiser';
+    var DEFAULT_ORDERS = '//DS718/nld/BEspoke/Armbands/Orders';   // holds a folder per club
     var MASTER_NAME = { 5: '5cm Armband V5.psd', 8: '8cm Armband V5.psd' };
     // Website design names that differ from the master's group names.
     var ALIASES = { retro: 'retropompey', side: 'teamside' };
@@ -93,7 +100,38 @@ app.bringToFront();
     if (!picked) return;
     if (!(picked instanceof Array)) picked = [picked];
 
+    // Each file is one order (from the order's own button, saved in the club
+    // folder) or many (Bulk actions on the Orders list, saved anywhere). A
+    // many-order file gets each order filed into its club's folder.
+    var jobs = [];
     var report = [];
+    for (var p = 0; p < picked.length; p++) {
+        try {
+            var data = readOrderFile(picked[p]);
+            if (data.format === 'bespoke-photoshop-batch-1') {
+                for (var q = 0; q < data.orders.length; q++) jobs.push({ order: data.orders[q], folder: null });
+            } else {
+                jobs.push({ order: data, folder: picked[p].parent });
+            }
+        } catch (e) {
+            report.push(decodeURI(picked[p].name) + '\n  - Could not read it: ' + e.message);
+        }
+    }
+    var ordersRoot = null;
+    for (var j = 0; j < jobs.length && !ordersRoot; j++) {
+        if (jobs[j].folder) continue;
+        ordersRoot = new Folder(settings.orders || DEFAULT_ORDERS);
+        if (!ordersRoot.exists) {
+            ordersRoot = Folder.selectDialog('Choose your Orders folder (the one holding the club folders)');
+            if (!ordersRoot) return;
+        }
+        settings.orders = ordersRoot.fsName;
+        writeSettings(settings);
+    }
+    // Many orders: close each file once it is saved, so Photoshop doesn't
+    // fill up while it works through them unattended.
+    var closeEach = jobs.length > 1;
+
     var oldRuler = app.preferences.rulerUnits;
     var oldType = app.preferences.typeUnits;
     var oldDialogs = app.displayDialogs;
@@ -104,15 +142,28 @@ app.bringToFront();
     // Photoshop's own error boxes would stop the run; the report says instead.
     app.displayDialogs = DialogModes.NO;
     try {
-        for (var i = 0; i < picked.length; i++) {
+        for (var i = 0; i < jobs.length; i++) {
+            var job = jobs[i];
+            var o = job.order;
             var notes = [];
             var saved = '';
             try {
-                saved = build(picked[i], notes);
+                if (!o || o.format !== 'bespoke-photoshop-1') throw new Error('This is not a BEspoke order');
+                var folder = job.folder;
+                if (!folder) {
+                    folder = clubFolder(ordersRoot, o.club, notes);
+                    writeText(new File(folder.fsName + '/' + safeName(o.order + ' ' + o.club + ' ' + o.design.label + ' ' + o.size_cm + 'cm') + '.json'), toJson(o));
+                }
+                if (!job.folder && new File(folder.fsName + '/' + psdStem(o) + '.psd').exists) {
+                    notes.push('Already built in ' + decodeURI(folder.name) + ', so skipped');
+                } else {
+                    saved = build(o, folder, notes);
+                }
             } catch (e) {
                 notes.push('Stopped: ' + e.message + (e.line ? ' (script line ' + e.line + ')' : ''));
             }
-            report.push(decodeURI(picked[i].name) + (saved ? '\n  Saved as ' + saved : '') +
+            var title = o ? (o.order + ' ' + o.club + ': ' + (o.design ? o.design.label : '') + ' ' + o.size_cm + 'cm') : 'Order';
+            report.push(title + (saved ? '\n  Saved as ' + saved : '') +
                 (notes.length ? '\n  - ' + notes.join('\n  - ') : '\n  All done.'));
         }
     } finally {
@@ -120,17 +171,25 @@ app.bringToFront();
         app.preferences.typeUnits = oldType;
         app.displayDialogs = oldDialogs;
     }
-    alert(SCRIPT + '\n\n' + report.join('\n\n'));
+    // A long run's list won't fit on screen, so it is also saved as a file.
+    var full = report.join('\n\n');
+    var lines = full.split('\n');
+    if (ordersRoot) {
+        try { writeText(new File(ordersRoot.fsName + '/BEspoke Order - last run.txt'), full.replace(/\n/g, '\r\n')); } catch (e) {}
+    }
+    if (lines.length > 35) {
+        full = lines.slice(0, 35).join('\n') + '\n\n…and more: the full list is in "BEspoke Order - last run.txt" in the Orders folder.';
+    }
+    alert(SCRIPT + '\n\n' + full);
 
-    // ── One order file ────────────────────────────────────────────────────────
-    function build(file, notes) {
-        var order = readOrder(file);
+    // ── One order ─────────────────────────────────────────────────────────────
+    function build(order, folder, notes) {
         var thick = order.thickness === 8 ? 8 : 5;
         var master = new File(masters.fsName + '/' + MASTER_NAME[thick]);
         if (!master.exists) throw new Error('Cannot find ' + MASTER_NAME[thick]);
 
         var doc = app.open(master);
-        var out = outputFile(order, file.parent);
+        var out = outputFile(order, folder);
         doc.saveAs(out, new PhotoshopSaveOptions(), false, Extension.LOWERCASE);
 
         var band = findBandGroup(doc);
@@ -182,7 +241,7 @@ app.bringToFront();
         if (cLayer) cLayer.visible = false;
 
         // Badges, above the design and under the text, moved out if they touch it
-        var badgeLayers = placeBadges(doc, band, group, order, geo, notes, step);
+        var badgeLayers = placeBadges(doc, band, group, order, geo, notes, step, folder);
         step('Spacing the badges', function () { spaceBadges(badgeLayers, mainText, geo, order, notes); });
 
         // Rows: one band per row, up to as many rows as the sheet has
@@ -204,28 +263,87 @@ app.bringToFront();
         if (order.notes) notes.push('Customer note: ' + order.notes);
 
         doc.save();
-        return out.fsName;
+        var path = out.fsName;
+        if (closeEach) doc.close(SaveOptions.DONOTSAVECHANGES);
+        return path;
     }
 
-    function readOrder(file) {
+    // One order, or a Bulk actions file of many.
+    function readOrderFile(file) {
         file.encoding = 'UTF-8';
-        if (!file.open('r')) throw new Error('Cannot open the order file');
+        if (!file.open('r')) throw new Error('Cannot open the file');
         var text = file.read();
         file.close();
-        var order;
-        try { order = eval('(' + text + ')'); } catch (e) { throw new Error('The order file is damaged'); }
-        if (!order || order.format !== 'bespoke-photoshop-1') throw new Error('This is not a BEspoke order file');
-        return order;
+        var data;
+        try { data = eval('(' + text + ')'); } catch (e) { throw new Error('The file is damaged'); }
+        if (!data || (data.format !== 'bespoke-photoshop-1' && data.format !== 'bespoke-photoshop-batch-1')) {
+            throw new Error('This is not a BEspoke order file');
+        }
+        return data;
     }
 
-    // <order file's folder>/<order> <design> <size>cm <thickness>cm band.psd,
-    // never over an existing file
+    function safeName(s) {
+        return trim(String(s).replace(/[\\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' '));
+    }
+    function psdStem(order) {
+        return safeName(order.order + ' ' + order.design.label + ' ' + order.size_cm + 'cm ' + order.thickness + 'cm band');
+    }
+    // <folder>/<order> <design> <size>cm <thickness>cm band.psd, never over an existing file
     function outputFile(order, folder) {
-        var stem = order.order + ' ' + order.design.label + ' ' + order.size_cm + 'cm ' + order.thickness + 'cm band';
-        stem = stem.replace(/[\\\/:*?"<>|]/g, ' ');
+        var stem = psdStem(order);
         var f = new File(folder.fsName + '/' + stem + '.psd');
         for (var n = 2; f.exists; n++) f = new File(folder.fsName + '/' + stem + ' (' + n + ').psd');
         return f;
+    }
+
+    // The club's folder in the Orders folder. The club name typed at checkout
+    // often has more on it than Nick's folder ("Ardrossan Winton Rovers 2019"
+    // for "Ardrossan Winton Rovers"), so a folder whose name the club starts
+    // with (or that starts with the club) counts, the longest such one first.
+    // No match: a new folder named as the customer typed it.
+    function clubFolder(root, club, notes) {
+        var name = safeName(club) || 'No club';
+        var want = norm(name);
+        var best = null, bestLen = 0;
+        var all = root.getFiles();
+        for (var i = 0; i < all.length; i++) {
+            if (!(all[i] instanceof Folder)) continue;
+            var n = norm(decodeURI(all[i].name));
+            if (n === want) { best = all[i]; break; }
+            if (n.length >= 5 && (want.indexOf(n) === 0 || n.indexOf(want) === 0) && n.length > bestLen) {
+                best = all[i]; bestLen = n.length;
+            }
+        }
+        if (best) {
+            notes.push('Filed in "' + decodeURI(best.name) + '"');
+            return best;
+        }
+        var made = new Folder(root.fsName + '/' + name);
+        made.create();
+        notes.push('Filed in a NEW folder "' + name + '": no club folder matched');
+        return made;
+    }
+
+    function writeText(file, text) {
+        file.encoding = 'UTF-8';
+        if (!file.open('w')) throw new Error('Cannot write ' + decodeURI(file.name));
+        file.write(text);
+        file.close();
+    }
+    // ExtendScript has no JSON, so a small one for the order files it saves.
+    function toJson(v) {
+        if (v === null || v === undefined) return 'null';
+        if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+        if (typeof v === 'string') {
+            return '"' + v.replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t') + '"';
+        }
+        var parts = [];
+        if (v instanceof Array) {
+            for (var i = 0; i < v.length; i++) parts.push(toJson(v[i]));
+            return '[' + parts.join(',') + ']';
+        }
+        for (var k in v) if (v.hasOwnProperty(k)) parts.push(toJson(k) + ':' + toJson(v[k]));
+        return '{' + parts.join(',') + '}';
     }
 
     // ── Finding things in the master ─────────────────────────────────────────
@@ -479,8 +597,9 @@ app.bringToFront();
     }
 
     // ── Badges ──────────────────────────────────────────────────────────────
-    // Returns the badge layers it placed.
-    function placeBadges(doc, band, group, order, geo, notes, step) {
+    // Returns the badge layers it placed. Each badge picture is also saved in
+    // the club folder ("7732 badge.png"), where Nick keeps them.
+    function placeBadges(doc, band, group, order, geo, notes, step, folder) {
         var badges = order.badges || [];
         var placed = [];
         var files = {};
@@ -489,11 +608,17 @@ app.bringToFront();
             var img = order.images[key];
             if (!img.data) { notes.push('The ' + (key === 'club' ? 'club badge' : 'second badge') + ' picture could not be read from the website'); continue; }
             var ext = (String(img.filename).match(/\.[a-z0-9]+$/i) || ['.png'])[0];
-            var f = new File(Folder.temp + '/bespoke-badge-' + order.order + '-' + key + ext);
-            f.encoding = 'BINARY';
-            f.open('w');
-            f.write(base64Decode(img.data));
-            f.close();
+            var f = new File(folder.fsName + '/' + safeName(order.order + (key === 'club' ? ' badge' : ' second badge')) + ext);
+            if (!f.exists) {
+                f.encoding = 'BINARY';
+                if (!f.open('w')) {
+                    f = new File(Folder.temp + '/bespoke-badge-' + order.order + '-' + key + ext);
+                    f.encoding = 'BINARY';
+                    f.open('w');
+                }
+                f.write(base64Decode(img.data));
+                f.close();
+            }
             files[key] = f;
         }
         for (var i = 0; i < badges.length; i++) {

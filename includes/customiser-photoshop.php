@@ -109,6 +109,79 @@ function bespoke_ps_export() {
 	exit;
 }
 
+/* ── Many orders at once: Bulk actions on the Orders list ─────────────────
+ * Tick orders, choose "Download armbands for Photoshop", and get ONE file
+ * holding every single-sided armband line in them. The script files each
+ * into its club's folder and builds them unattended (Nick, 3 Nov 2026).
+ * Both order screens: HPOS (wc-orders) and the older posts list. */
+
+add_filter( 'bulk_actions-woocommerce_page_wc-orders', 'bespoke_ps_bulk_action' );
+add_filter( 'bulk_actions-edit-shop_order', 'bespoke_ps_bulk_action' );
+
+function bespoke_ps_bulk_action( $actions ) {
+	$actions['bespoke_photoshop'] = 'Download armbands for Photoshop';
+	return $actions;
+}
+
+add_filter( 'handle_bulk_actions-woocommerce_page_wc-orders', 'bespoke_ps_bulk_download', 10, 3 );
+add_filter( 'handle_bulk_actions-edit-shop_order', 'bespoke_ps_bulk_download', 10, 3 );
+
+/**
+ * WordPress has already checked the list's nonce before calling this.
+ *
+ * @param string $redirect
+ * @param string $action
+ * @param array  $ids Order IDs.
+ * @return string
+ */
+function bespoke_ps_bulk_download( $redirect, $action, $ids ) {
+	if ( $action !== 'bespoke_photoshop' || ! current_user_can( 'edit_shop_orders' ) ) {
+		return $redirect;
+	}
+	$orders = [];
+	$numbers = [];
+	foreach ( (array) $ids as $id ) {
+		$order = wc_get_order( absint( $id ) );
+		if ( ! $order ) {
+			continue;
+		}
+		foreach ( $order->get_items() as $item ) {
+			$customisation = json_decode( (string) $item->get_meta( '_bespoke_customisation' ), true );
+			if ( is_array( $customisation ) && bespoke_ps_is_armband( $customisation ) ) {
+				$orders[]  = bespoke_ps_payload( $order, $item, $customisation );
+				$numbers[] = $order->get_order_number();
+			}
+		}
+	}
+	if ( ! $orders ) {
+		return add_query_arg( 'bespoke_ps_none', 1, $redirect );
+	}
+
+	$numbers = array_values( array_unique( $numbers ) );
+	$name    = sanitize_file_name( 'BEspoke armbands ' . gmdate( 'Y-m-d Hi' ) . ' (' . count( $orders ) . ').json' );
+	nocache_headers();
+	header( 'Content-Type: application/json; charset=utf-8' );
+	header( 'Content-Disposition: attachment; filename="' . $name . '"' );
+	echo wp_json_encode(
+		[
+			'format'  => 'bespoke-photoshop-batch-1',
+			'made'    => gmdate( 'c' ),
+			'numbers' => $numbers,
+			'orders'  => $orders,
+		],
+		JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+	);
+	exit;
+}
+
+/** Nothing to download: say why, rather than silently reloading the list. */
+add_action( 'admin_notices', function () {
+	if ( empty( $_GET['bespoke_ps_none'] ) ) {
+		return;
+	}
+	echo '<div class="notice notice-warning is-dismissible"><p>None of the chosen orders has a single-sided armband to download for Photoshop.</p></div>';
+} );
+
 /**
  * Everything the script needs for one armband line.
  *
