@@ -401,18 +401,44 @@ app.bringToFront();
             return false;
         }
     }
+    // The customiser's font names, where they differ from the installed
+    // font's family (checked against Nick's PC, 3 Nov 2026). The first four
+    // are the customiser's built-in fonts.
+    var FONT_ALIASES = {
+        boldblock: 'arialblack',
+        serifclassic: 'georgia',
+        typewriter: 'couriernew',
+        trebuchet: 'trebuchetms',
+        jersey: 'jerseym54',
+        darkknight: 'darknight'
+    };
     function findFont(label) {
         if (!label) return '';
         var want = norm(label);
         if (fontCache[want] !== undefined) return fontCache[want];
-        var best = '';
+        var exact = [want];
+        if (FONT_ALIASES[want]) exact.unshift(FONT_ALIASES[want]);
+        var best = pickFont(function (n) {
+            for (var e = 0; e < exact.length; e++) if (n === exact[e]) return true;
+            return false;
+        });
+        // A font added later under a shorter name ("Jersey" for "Jersey M54").
+        if (!best) best = pickFont(function (n) { return n.indexOf(want) === 0; });
+        fontCache[want] = best;
+        return best;
+    }
+    // The matching font with the shortest family name, its Regular style if it has one.
+    function pickFont(test) {
+        var best = '', bestLen = 1e9, bestRegular = false;
         for (var i = 0; i < app.fonts.length; i++) {
             var f = app.fonts[i];
-            if (norm(f.family) === want || norm(f.name) === want || norm(f.postScriptName) === want) {
-                if (!best || /regular/i.test(f.style)) best = f.postScriptName;
+            var fam = norm(f.family);
+            if (!(test(fam) || test(norm(f.name)) || test(norm(f.postScriptName)))) continue;
+            var regular = /regular/i.test(f.style);
+            if (fam.length < bestLen || (fam.length === bestLen && regular && !bestRegular)) {
+                best = f.postScriptName; bestLen = fam.length; bestRegular = regular;
             }
         }
-        fontCache[want] = best;
         return best;
     }
 
