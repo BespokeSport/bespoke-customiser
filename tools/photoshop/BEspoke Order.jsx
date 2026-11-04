@@ -340,8 +340,9 @@ app.bringToFront();
         var sizeFile = new File(SHIN_SIZE_FILES[order.size]);
         if (!sizeFile.exists) throw new Error('Cannot find ' + decodeURI(sizeFile.name));
         var sdoc = app.open(sizeFile);
-        var final = outputFile(order, folder);
-        sdoc.saveAs(final, new PhotoshopSaveOptions(), false, Extension.LOWERCASE);
+        // ("final" is a reserved word in Photoshop's older JavaScript.)
+        var printFile = outputFile(order, folder);
+        sdoc.saveAs(printFile, new PhotoshopSaveOptions(), false, Extension.LOWERCASE);
         var target = findNamed(sdoc, 'Design');
         if (!target) throw new Error('No "Design" smart object in ' + decodeURI(sizeFile.name));
         sdoc.activeLayer = target;
@@ -352,7 +353,7 @@ app.bringToFront();
         // The size file is the one to print; the Large one stays saved beside it.
         doc.close(SaveOptions.DONOTSAVECHANGES);
         app.activeDocument = sdoc;
-        return final.fsName;
+        return printFile.fsName;
     }
 
     // "00 Relentless.psd" for Relentless. A file that starts with a number
