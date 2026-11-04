@@ -375,6 +375,11 @@ app.bringToFront();
         return best;
     }
 
+    // A colour layer's name without Photoshop's " copy" / " copy 2" ending:
+    // Tramline, Overload, Pivot and Touchline name the left pad's background
+    // "BG copy", which once left that pad in the master's colour (4 Nov).
+    function zoneKey(s) { return norm(String(s).replace(/\s+copy(\s+\d+)?\s*$/i, '')); }
+
     // Each website colour onto every visible layer of that name ("BG",
     // "Pattern 2" …). A colour with no layer is left for Nick, and said so.
     function colourZones(doc, order, notes) {
@@ -390,7 +395,7 @@ app.bringToFront();
             if (!colour) continue;
             var hits = 0;
             for (var i = 0; i < layers.length; i++) {
-                if (layers[i].typename === 'LayerSet' || norm(layers[i].name) !== norm(zone.name)) continue;
+                if (layers[i].typename === 'LayerSet' || zoneKey(layers[i].name) !== zoneKey(zone.name)) continue;
                 if (setOverlay(layers[i], hexToRgb(colour))) hits++;
                 else notes.push('"' + layers[i].name + '" has no Color Overlay, so it kept its colour');
             }
