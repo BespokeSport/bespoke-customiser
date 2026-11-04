@@ -20,7 +20,12 @@
  * The script lays them on the band length the customer ordered, so a badge
  * near the end of the strip lands near the end of a 16cm band too.
  *
- * Double-sided armbands are left for later (Nick: "fewer and far between").
+ * Double-sided armbands (1.5.4): the order file also carries the inside face
+ * as `inside`, built the same way, and the script stacks it in the row under
+ * the outside on the same sheet (Nick, 4 Nov 2026: "we just stack them in the
+ * same photoshop files"; his print settings flip it, so it is not mirrored).
+ * Orders before 1.5.4 never saved where the inside's badges and "C" sat, so
+ * those use the product's starting spots.
  *
  * @package BEspoke_Customiser
  */
@@ -39,7 +44,7 @@ const BESPOKE_PS_STRIP = [ 'x0' => 44, 'x1' => 1155, 'y0' => 137, 'y1' => 436 ];
  */
 function bespoke_ps_is_armband( $customisation ) {
 	$type = (string) ( $customisation['type'] ?? '' );
-	if ( $type === '' || $type === 'double_sided_armbands' ) {
+	if ( $type === '' ) {
 		return false;
 	}
 	$base = function_exists( 'bespoke_inherit_product_type' ) ? bespoke_inherit_product_type( $type ) : $type;
@@ -115,7 +120,7 @@ function bespoke_ps_export() {
 
 	$customisation = json_decode( (string) $item->get_meta( '_bespoke_customisation' ), true );
 	if ( ! is_array( $customisation ) || bespoke_ps_kind( $customisation ) === '' ) {
-		wp_die( 'This order line is not a single-sided armband or shin pads.', 400 );
+		wp_die( 'This order line is not an armband or shin pads.', 400 );
 	}
 
 	$payload = bespoke_ps_build_payload( $order, $item, $customisation );
@@ -202,7 +207,7 @@ add_action( 'admin_notices', function () {
 	if ( empty( $_GET['bespoke_ps_none'] ) ) {
 		return;
 	}
-	echo '<div class="notice notice-warning is-dismissible"><p>None of the chosen orders has a single-sided armband or shin pads to download for Photoshop.</p></div>';
+	echo '<div class="notice notice-warning is-dismissible"><p>None of the chosen orders has an armband or shin pads to download for Photoshop.</p></div>';
 } );
 
 /**
@@ -214,10 +219,8 @@ add_action( 'admin_notices', function () {
  * @return array
  */
 function bespoke_ps_payload( $order, $item, $customisation ) {
-	$d       = (array) ( $customisation['data'] ?? [] );
-	$colours = (array) ( $d['colours'] ?? [] );
-	$hidden  = (array) ( $d['hidden_elements'] ?? [] );
-	$rot     = (array) ( $d['rotation'] ?? [] );
+	$d    = (array) ( $customisation['data'] ?? [] );
+	$type = (string) ( $customisation['type'] ?? '' );
 
 	$club = trim( (string) $order->get_meta( '_billing_club' ) );
 	if ( $club === '' ) {
@@ -231,7 +234,128 @@ function bespoke_ps_payload( $order, $item, $customisation ) {
 	$size_cm   = (int) preg_replace( '/[^0-9]/', '', (string) ( $d['size'] ?? '' ) );
 	$thickness = ( ( $d['bg_variant'] ?? '' ) === 'alt' || stripos( (string) ( $d['bg_variant_label'] ?? '' ), '8cm' ) !== false ) ? 8 : 5;
 
-	$slug   = (string) ( $d['design'] ?? '' );
+	// The outside face: the only face of a single-sided band.
+	$outside = bespoke_ps_armband_face( [
+		'design'     => (string) ( $d['design'] ?? '' ),
+		'colours'    => (array) ( $d['colours'] ?? [] ),
+		'font'       => (string) ( $d['fonts']['name'] ?? '' ),
+		'words'      => (string) ( $d['left']['name'] ?? '' ),
+		'hidden'     => (array) ( $d['hidden_elements'] ?? [] ),
+		'rotation'   => (array) ( $d['rotation'] ?? [] ),
+		'badge'      => (array) ( $d['badge'] ?? [] ),
+		'badge2'     => (array) ( $d['badge2'] ?? [] ),
+		'name'       => (array) ( $d['positions']['name'] ?? [] ),
+		'text_boxes' => (array) ( $d['text_boxes'] ?? [] ),
+	] );
+
+	// The inside face of a double-sided band. Its badges and "C" go where
+	// the customer put them (saved from 1.5.4), else on the starting spots.
+	$inside = null;
+	$in     = $d['face_inside'] ?? null;
+	if ( is_array( $in ) ) {
+		$pos   = (array) ( $in['positions_all'] ?? [] );
+		$exact = ! empty( $pos );
+		$start = bespoke_ps_armband_start( $type );
+		foreach ( $start as $k => $p ) {
+			if ( ! isset( $pos[ $k ]['x'], $pos[ $k ]['y'] ) ) {
+				$pos[ $k ] = $p;
+			}
+		}
+		$in_badge2 = (array) ( $in['badge2'] ?? [] );
+		$swap      = ! empty( $in_badge2['swap'] );
+		$club_key  = $swap ? 'badgeR' : 'badgeL';
+		$other_key = $swap ? 'badgeL' : 'badgeR';
+		$sizes     = (array) ( $in['sizes'] ?? [] );
+		$in_badge  = (array) ( $in['badge'] ?? [] );
+
+		$inside = bespoke_ps_armband_face( [
+			'design'     => (string) ( $in['design'] ?? '' ),
+			'colours'    => (array) ( $in['colours'] ?? [] ),
+			'font'       => (string) ( $in['fonts']['name'] ?? '' ),
+			'words'      => (string) ( $in['left']['name'] ?? '' ),
+			'hidden'     => (array) ( $in['hidden_elements'] ?? [] ),
+			'rotation'   => (array) ( $in['rotation'] ?? [] ),
+			'badge'      => array_merge( $in_badge, [
+				'x'    => (float) $pos[ $club_key ]['x'],
+				'y'    => (float) $pos[ $club_key ]['y'],
+				'size' => (float) ( $sizes['badge'] ?? ( $in_badge['size'] ?? 0 ) ),
+			] ),
+			'badge2'     => array_merge( $in_badge2, [
+				'x' => (float) $pos[ $other_key ]['x'],
+				'y' => (float) $pos[ $other_key ]['y'],
+			] ),
+			'name'       => [
+				'x'    => (float) $pos['nameL']['x'],
+				'y'    => (float) $pos['nameL']['y'],
+				'size' => (float) ( $sizes['name'] ?? 0 ),
+			],
+			'text_boxes' => (array) ( $in['text_boxes'] ?? [] ),
+		] );
+		$inside['positions'] = $exact ? 'exact' : 'starting spots';
+		$inside['preview']   = (string) ( $in['preview_url'] ?? '' );
+	}
+
+	return array_merge(
+		[
+			'format'    => 'bespoke-photoshop-1',
+			'made'      => gmdate( 'c' ),
+			'order'     => (string) $order->get_order_number(),
+			'item_id'   => (int) $item->get_id(),
+			'club'      => $club,
+			'customer'  => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
+			'product'   => $item->get_name(),
+			'type'      => $type,
+			'quantity'  => (int) $item->get_quantity(),
+			'size_cm'   => $size_cm,
+			'thickness' => $thickness,
+		],
+		$outside,
+		[
+			'double_sided' => $type === 'double_sided_armbands' || $inside !== null,
+			'inside'       => $inside,
+			'notes'        => (string) ( $d['notes'] ?? '' ),
+			'preview'      => (string) ( $d['preview_url'] ?? '' ),
+		]
+	);
+}
+
+/**
+ * Where an armband's badges and "C" start in the customiser: the armband
+ * defaults (customiser.html, "Per-product DEF overrides"), with any
+ * placement saved for the product type on top.
+ *
+ * @param string $type Product type.
+ * @return array { badgeL, badgeR, nameL } each { x, y } in preview units.
+ */
+function bespoke_ps_armband_start( $type ) {
+	$start = [
+		'badgeL' => [ 'x' => 330, 'y' => 290 ],
+		'badgeR' => [ 'x' => 870, 'y' => 290 ],
+		'nameL'  => [ 'x' => 600, 'y' => 290 ],
+	];
+	$saved = function_exists( 'bespoke_get_product_geometry' ) ? (array) bespoke_get_product_geometry( $type ) : [];
+	foreach ( $start as $k => $p ) {
+		if ( isset( $saved[ $k ]['x'], $saved[ $k ]['y'] ) ) {
+			$start[ $k ] = [ 'x' => (float) $saved[ $k ]['x'], 'y' => (float) $saved[ $k ]['y'] ];
+		}
+	}
+	return $start;
+}
+
+/**
+ * One face of an armband: design, colours, main text, text boxes, badges
+ * and their pictures.
+ *
+ * @param array $f { design, colours, font, words, hidden, rotation, badge,
+ *                   badge2, name, text_boxes }, as the order stores them.
+ * @return array
+ */
+function bespoke_ps_armband_face( $f ) {
+	$colours = (array) $f['colours'];
+	$hidden  = (array) $f['hidden'];
+	$rot     = (array) $f['rotation'];
+
+	$slug   = (string) $f['design'];
 	$label  = function_exists( 'bespoke_design_label' ) ? bespoke_design_label( $slug ) : $slug;
 	$pats   = (array) ( $colours['patterns'] ?? [] );
 	$pgrads = (array) ( $colours['pattern_gradients'] ?? [] );
@@ -239,8 +363,8 @@ function bespoke_ps_payload( $order, $item, $customisation ) {
 	// Badge spots: the club badge's own spot is the left one unless the
 	// customer swapped sides. The other spot shows the club badge again,
 	// a second picture, or nothing.
-	$badge  = (array) ( $d['badge'] ?? [] );
-	$badge2 = (array) ( $d['badge2'] ?? [] );
+	$badge  = (array) $f['badge'];
+	$badge2 = (array) $f['badge2'];
 	$mode   = (string) ( $badge2['mode'] ?? 'same' );
 	$swap   = ! empty( $badge2['swap'] );
 	$club_key  = $swap ? 'badgeR' : 'badgeL';
@@ -269,13 +393,13 @@ function bespoke_ps_payload( $order, $item, $customisation ) {
 	}
 
 	// The main text ("C", "CAPTAIN" …) is the armband's single text field.
-	$name_pos = (array) ( $d['positions']['name'] ?? [] );
+	$name_pos = (array) $f['name'];
 	$text     = null;
-	$words    = (string) ( $d['left']['name'] ?? '' );
+	$words    = (string) $f['words'];
 	if ( $words !== '' && ! in_array( 'nameL', $hidden, true ) ) {
 		$text = bespoke_ps_text(
 			$words,
-			(string) ( $d['fonts']['name'] ?? '' ),
+			(string) $f['font'],
 			(string) ( $colours['name_text'] ?? '' ),
 			(float) ( $name_pos['x'] ?? 600 ),
 			(float) ( $name_pos['y'] ?? 290 ),
@@ -284,22 +408,11 @@ function bespoke_ps_payload( $order, $item, $customisation ) {
 		);
 	}
 	$boxes = [];
-	foreach ( (array) ( $d['text_boxes'] ?? [] ) as $b ) {
+	foreach ( (array) $f['text_boxes'] as $b ) {
 		$boxes[] = bespoke_ps_text( (string) $b['text'], (string) $b['font'], (string) $b['colour'], (float) $b['x'], (float) $b['y'], (float) $b['size'], (float) $b['rotation'] );
 	}
 
 	return [
-		'format'     => 'bespoke-photoshop-1',
-		'made'       => gmdate( 'c' ),
-		'order'      => (string) $order->get_order_number(),
-		'item_id'    => (int) $item->get_id(),
-		'club'       => $club,
-		'customer'   => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
-		'product'    => $item->get_name(),
-		'type'       => (string) ( $customisation['type'] ?? '' ),
-		'quantity'   => (int) $item->get_quantity(),
-		'size_cm'    => $size_cm,
-		'thickness'  => $thickness,
 		'design'     => [ 'slug' => $slug, 'label' => $label ],
 		'colours'    => [
 			'background'          => (string) ( $colours['background'] ?? '' ),
@@ -311,8 +424,6 @@ function bespoke_ps_payload( $order, $item, $customisation ) {
 		'text_boxes' => $boxes,
 		'badges'     => $badges,
 		'images'     => $images,
-		'notes'      => (string) ( $d['notes'] ?? '' ),
-		'preview'    => (string) ( $d['preview_url'] ?? '' ),
 	];
 }
 

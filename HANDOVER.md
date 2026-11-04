@@ -1569,6 +1569,14 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.4 — double-sided armbands download for Photoshop (4 Nov).** The button and Bulk action now cover
+  `double_sided_armbands`. The order file is the outside as before, plus `inside` (design, colours, text, text
+  boxes, badges, images, `positions`: exact / starting spots) and `double_sided`. The customiser now sends the inside
+  face's `positions_all` and `rotation` in `bespoke_face_inside`; orders before 1.5.4 lack them, so the inside's
+  badges and "C" go on the armband starting spots (330/870/600, y 290, or the saved placement). The script copies the
+  master band before filling the outside and builds the inside in row 2 of the same sheet, not mirrored (Nick: the
+  print settings flip it); row 3 on 5cm is hidden; quantity > 1 → "print this sheet N times". The file name ends
+  "double-sided"; an inside badge that is the same picture as the outside one reuses "<order> badge.png".
 - **1.5.3 — shin pads download for Photoshop (4 Nov).** The button and the Bulk action ("Download for Photoshop")
   now cover shin pads too (type `shinpads` only). The order file has `kind: shinpads`, the Small/Medium/Large size,
   the design's colours under its own layer names (`zones`: BG first, then "Pattern", "Pattern 2" … in the design's

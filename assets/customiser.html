@@ -9515,8 +9515,28 @@ function _bespokeFaceInsideJson(data){
       number: numFont  ? numFont.label  : data.numFontFamily
     },
     hidden_elements: Object.keys(data.hidden || {}).filter(function(k){ return data.hidden[k]; }).join(','),
-    sizes: { badge: data.badgeSize, name: data.nameSize, num: data.numSize }
+    sizes: { badge: data.badgeSize, name: data.nameSize, num: data.numSize },
+    // Where this face's badges and text sit, and at what angle, so the
+    // Photoshop export puts the inside where the customer did (1.5.4).
+    positions_all: _bespokeFacePositions(data.pos),
+    rotation: _bespokeFaceRotation(data.rot)
   };
+}
+function _bespokeFacePositions(pos){
+  var out = {};
+  Object.keys(pos || {}).forEach(function(k){
+    var p = pos[k];
+    if (p && isFinite(p.x) && isFinite(p.y)) out[k] = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 };
+  });
+  return out;
+}
+function _bespokeFaceRotation(rot){
+  var out = {};
+  Object.keys(rot || {}).forEach(function(k){
+    var v = Number(rot[k]);
+    if (isFinite(v) && Math.abs(v) >= 0.1) out[k] = Math.round(v * 10) / 10;
+  });
+  return out;
 }
 
 /* Resolve once the live preview has finished (re)rendering after a face

@@ -13,7 +13,9 @@
 //   - sets the "C" text: words, font, colour, size, place, angle
 //   - places each badge as a smart object where the customer put it
 //   - fills a second (or third, on 5cm) row when the order is for more
-//     than one band.
+//     than one band
+//   - double-sided: builds the inside in the row under the outside, on the
+//     same sheet, from its own design, colours, text and badges (4 Nov 2026).
 // Then it saves, leaves the file open for tidying, and lists anything it
 // could not do.
 //
@@ -221,7 +223,71 @@ app.bringToFront();
         var row = rowBox(tiers[0], doc);
         var bandLen = Math.min(order.size_cm || A4_CM, A4_CM) / 2.54 * doc.resolution;
         var geo = { cx: doc.width.as('px') / 2, cy: row.top + row.height / 2, half: bandLen / 2, height: row.height, res: doc.resolution };
+        var qty = Math.max(1, order.quantity || 1);
 
+        // Double-sided: the inside goes in the row under the outside, on the
+        // same sheet (Nick, 4 Nov 2026). Its band is a copy of the master's,
+        // taken before the outside is filled in, so it still has every design.
+        var inside = null;
+        if (order.inside) {
+            if (tiers.length < 2) throw new Error('This master has only one row, so there is nowhere for the inside');
+            var row2 = rowBox(tiers[1], doc);
+            var inBand = band.duplicate();
+            inBand.translate(0, row2.top - row.top);
+            inBand.name = band.name + ' INSIDE';
+            band.name = band.name + ' OUTSIDE';
+            inside = {
+                band: inBand,
+                geo: { cx: geo.cx, cy: row2.top + row2.height / 2, half: geo.half, height: row2.height, res: geo.res },
+                face: insideFace(order)
+            };
+        } else if (order.double_sided) {
+            notes.push('This double-sided order has no inside saved with it: only the outside is built');
+        }
+
+        fillBand(doc, band, order, geo, notes, folder);
+        if (inside) {
+            var inNotes = [];
+            fillBand(doc, inside.band, inside.face, inside.geo, inNotes, folder);
+            for (var n = 0; n < inNotes.length; n++) notes.push('Inside: ' + inNotes[n]);
+            if (order.inside.positions && order.inside.positions !== 'exact') {
+                notes.push('Inside: an older order, so its badges and text are on the website\'s starting spots: check them against the inside preview');
+            }
+        }
+
+        // Rows. Double-sided: outside then inside, one band per sheet; more
+        // bands of the same design are the same sheet printed again (Nick).
+        // Otherwise one band per row, up to as many rows as the sheet has.
+        var rows = inside ? 2 : Math.min(qty, tiers.length);
+        for (var r = 0; r < tiers.length; r++) {
+            tiers[r].visible = r < rows;
+            if (r < rows) showSize(tiers[r], order.size_cm, notes);
+        }
+        if (!inside) {
+            for (r = 1; r < rows; r++) {
+                var next = rowBox(tiers[r], doc);
+                var dup = band.duplicate();
+                dup.translate(0, next.top - row.top);
+            }
+        }
+        if (inside && qty > 1) {
+            notes.push('The order is for ' + qty + ' double-sided bands: print this sheet ' + qty + ' times');
+        } else if (qty > tiers.length) {
+            notes.push('The order is for ' + qty + ' bands and this sheet holds ' + tiers.length + ': print it ' +
+                Math.ceil(qty / tiers.length) + ' times, or untick rows on the last one');
+        }
+        if (order.notes) notes.push('Customer note: ' + order.notes);
+
+        doc.save();
+        var path = out.fsName;
+        if (closeEach) doc.close(SaveOptions.DONOTSAVECHANGES);
+        return path;
+    }
+
+    // One face on one band row: design, colours, text, badges. `face` has
+    // the order's design, colours, text, text_boxes, badges and images, plus
+    // `order`, `size_cm` and, for the inside, side: 'inside'.
+    function fillBand(doc, band, face, geo, notes, folder) {
         // Each part on its own, so one that goes wrong is reported by name
         // and the rest of the order still gets built.
         function step(name, fn) {
@@ -231,8 +297,8 @@ app.bringToFront();
         // Design and colours
         var group = null;
         step('The design', function () {
-            group = showDesign(band, order, notes);
-            if (group) colourDesign(group, order, notes);
+            group = showDesign(band, face, notes);
+            if (group) colourDesign(group, face, notes);
         });
 
         // Text: a fresh text layer per piece, styled like the master's "C".
@@ -248,45 +314,40 @@ app.bringToFront();
             masterH = cb[3].as('px') - cb[1].as('px');
         }
         var mainText = null;
-        var boxes = order.text_boxes || [];
+        var boxes = face.text_boxes || [];
         for (var t = 0; t < boxes.length; t++) {
             (function (piece) {
                 step('The text "' + piece.text + '"', function () { makeText(band, cLayer, piece, geo, notes, null); });
             })(boxes[t]);
         }
-        if (order.text) {
-            step('The text "' + order.text.text + '"', function () {
-                mainText = makeText(band, cLayer, order.text, geo, notes, { height: masterH, width: geo.half * 1.2 });
+        if (face.text) {
+            step('The text "' + face.text.text + '"', function () {
+                mainText = makeText(band, cLayer, face.text, geo, notes, { height: masterH, width: geo.half * 1.2 });
             });
         }
         if (cLayer) cLayer.visible = false;
 
         // Badges, above the design and under the text, moved out if they touch it
-        var badgeLayers = placeBadges(doc, band, group, order, geo, notes, step, folder);
-        step('Spacing the badges', function () { spaceBadges(badgeLayers, mainText, geo, order, notes); });
+        var badgeLayers = placeBadges(doc, band, group, face, geo, notes, step, folder);
+        step('Spacing the badges', function () { spaceBadges(badgeLayers, mainText, geo, face, notes); });
+    }
 
-        // Rows: one band per row, up to as many rows as the sheet has
-        var qty = Math.max(1, order.quantity || 1);
-        var rows = Math.min(qty, tiers.length);
-        for (var r = 0; r < tiers.length; r++) {
-            tiers[r].visible = r < rows;
-            if (r < rows) showSize(tiers[r], order.size_cm, notes);
-        }
-        for (r = 1; r < rows; r++) {
-            var next = rowBox(tiers[r], doc);
-            var dup = band.duplicate();
-            dup.translate(0, next.top - row.top);
-        }
-        if (qty > tiers.length) {
-            notes.push('The order is for ' + qty + ' bands and this sheet holds ' + tiers.length + ': print it ' +
-                Math.ceil(qty / tiers.length) + ' times, or untick rows on the last one');
-        }
-        if (order.notes) notes.push('Customer note: ' + order.notes);
-
-        doc.save();
-        var path = out.fsName;
-        if (closeEach) doc.close(SaveOptions.DONOTSAVECHANGES);
-        return path;
+    // The inside face as fillBand wants it: its own design, colours, text and
+    // badges, with the order's number and band length.
+    function insideFace(order) {
+        var f = order.inside;
+        return {
+            side: 'inside',
+            order: order.order,
+            size_cm: order.size_cm,
+            design: f.design || { slug: '', label: '' },
+            colours: f.colours || {},
+            text: f.text || null,
+            text_boxes: f.text_boxes || [],
+            badges: f.badges || [],
+            images: f.images || {},
+            outsideImages: order.images || {}
+        };
     }
 
     // ── One pair of shin pads ─────────────────────────────────────────────────
@@ -555,7 +616,7 @@ app.bringToFront();
     }
     function psdStem(order) {
         if (order.kind === 'shinpads') return safeName(order.order + ' ' + order.design.label + ' shin pads ' + SHIN_SIZE_NAMES[order.size]);
-        return safeName(order.order + ' ' + order.design.label + ' ' + order.size_cm + 'cm ' + order.thickness + 'cm band');
+        return safeName(order.order + ' ' + order.design.label + ' ' + order.size_cm + 'cm ' + order.thickness + 'cm band' + (order.inside ? ' double-sided' : ''));
     }
     function sizeText(order) {
         return order.kind === 'shinpads' ? String(order.size) : order.size_cm + 'cm';
@@ -883,11 +944,23 @@ app.bringToFront();
             var img = order.images[key];
             if (!img.data) { notes.push('The ' + (key === 'club' ? 'club badge' : 'second badge') + ' picture could not be read from the website'); continue; }
             var ext = (String(img.filename).match(/\.[a-z0-9]+$/i) || ['.png'])[0];
-            var f = new File(folder.fsName + '/' + safeName(order.order + (key === 'club' ? ' badge' : ' second badge')) + ext);
+            var stem = order.order + (key === 'club' ? ' badge' : ' second badge');
+            if (order.side === 'inside') {
+                stem = order.order + ' inside' + (key === 'club' ? ' badge' : ' second badge');
+                // The same picture as one on the outside: use that file.
+                var outs = order.outsideImages || {};
+                for (var ok in outs) {
+                    if (outs.hasOwnProperty(ok) && outs[ok] && outs[ok].data === img.data) {
+                        stem = order.order + (ok === 'club' ? ' badge' : ' second badge');
+                        ext = (String(outs[ok].filename).match(/\.[a-z0-9]+$/i) || ['.png'])[0];
+                    }
+                }
+            }
+            var f = new File(folder.fsName + '/' + safeName(stem) + ext);
             if (!f.exists) {
                 f.encoding = 'BINARY';
                 if (!f.open('w')) {
-                    f = new File(Folder.temp + '/bespoke-badge-' + order.order + '-' + key + ext);
+                    f = new File(Folder.temp + '/bespoke-badge-' + order.order + '-' + (order.side || '') + key + ext);
                     f.encoding = 'BINARY';
                     f.open('w');
                 }

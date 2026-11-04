@@ -1103,7 +1103,33 @@ function bespoke_parse_inside_face() {
         'preview_url' => bespoke_is_local_upload_url( $_POST['bespoke_face_inside_preview'] ?? '' )
                             ? esc_url_raw( $_POST['bespoke_face_inside_preview'] )
                             : '',
+        // Where this face's badges, "C" and text boxes sit, and their
+        // angles, for the Photoshop export (1.5.4). Orders before then have
+        // neither, and the export uses the starting spots.
+        'positions_all' => bespoke_parse_positions_all( wp_json_encode( $raw['positions_all'] ?? [] ) ),
+        'rotation'      => bespoke_parse_face_rotation( $raw['rotation'] ?? [] ),
     ];
+}
+
+/**
+ * One face's element angles, { key: degrees } to 1dp, for the six element
+ * keys only; angles under 0.1° are left out, as for the outside face.
+ *
+ * @param mixed $in
+ * @return array
+ */
+function bespoke_parse_face_rotation( $in ) {
+    $out = [];
+    if ( ! is_array( $in ) ) {
+        return $out;
+    }
+    foreach ( [ 'badgeL', 'badgeR', 'nameL', 'nameR', 'numL', 'numR' ] as $k ) {
+        $v = isset( $in[ $k ] ) ? round( (float) $in[ $k ], 1 ) : 0;
+        if ( abs( $v ) >= 0.1 ) {
+            $out[ $k ] = $v;
+        }
+    }
+    return $out;
 }
 
 function bespoke_handle_add_to_cart() {
