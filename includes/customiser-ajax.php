@@ -698,6 +698,32 @@ add_action( 'wp_ajax_nopriv_bespoke_add_to_cart', 'bespoke_handle_add_to_cart' )
  * @param  string $csv Comma-separated keys from the customiser.
  * @return string[]    e.g. [ 'badgeR', 'nameL' ]
  */
+/**
+ * Every element's position from the customiser, { key: { x, y } } in the
+ * preview's 1200-unit space. Keys are short element ids; anything else, or
+ * more than 40 of them, is dropped.
+ *
+ * @param string $json
+ * @return array
+ */
+function bespoke_parse_positions_all( $json ) {
+    $in = json_decode( (string) $json, true );
+    if ( ! is_array( $in ) ) {
+        return [];
+    }
+    $out = [];
+    foreach ( $in as $key => $p ) {
+        if ( count( $out ) >= 40 || ! is_string( $key ) || ! preg_match( '/^[A-Za-z0-9_]{1,20}$/', $key ) || ! is_array( $p ) ) {
+            continue;
+        }
+        $out[ $key ] = [
+            'x' => round( (float) ( $p['x'] ?? 0 ), 1 ),
+            'y' => round( (float) ( $p['y'] ?? 0 ), 1 ),
+        ];
+    }
+    return $out;
+}
+
 function bespoke_parse_hidden_elements( $csv ) {
     $keys  = [ 'badgeL', 'badgeR', 'nameL', 'nameR', 'numL', 'numR' ];
     $known = array_combine( array_map( 'strtolower', $keys ), $keys );
@@ -1272,6 +1298,10 @@ function bespoke_handle_add_to_cart() {
 
             // ── Element positions on the pad (SVG coordinate space) ───────────
             // Stored so a production SVG can be regenerated server-side later.
+            // Every element's spot by key (badgeL, nameR, numR, tb2 …), for
+            // the Photoshop export. Orders before 4 Nov 2026 have none.
+            'positions_all' => bespoke_parse_positions_all( wp_unslash( $_POST['bespoke_positions_all'] ?? '' ) ),
+
             'positions' => [
                 'name' => [
                     'x'    => floatval( $_POST['bespoke_name_x']    ?? 0 ),

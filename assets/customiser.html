@@ -9997,6 +9997,17 @@ function _bespokeCommitAddToCart(cfg, btn, insideFace) {
     formData.append('bespoke_number_x',      S.pos.numL.x);
     formData.append('bespoke_number_y',      S.pos.numL.y);
     formData.append('bespoke_number_size',   S.numSize);
+    // Every element's own spot (a shin pad has a name, number and badge per
+    // pad; the fields above only carry the left ones), so the Photoshop
+    // export can put each where the customer did.
+    try {
+      var _allPos = {};
+      Object.keys(S.pos || {}).forEach(function(k){
+        var p = S.pos[k];
+        if (p && isFinite(p.x) && isFinite(p.y)) _allPos[k] = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 };
+      });
+      formData.append('bespoke_positions_all', JSON.stringify(_allPos));
+    } catch (e) {}
 
     /* ---- PLAYER CARDS — Stage 1 payload ----------------------------
        Sent only when at least one player-card field has been touched.

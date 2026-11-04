@@ -1569,6 +1569,9 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.2 — every element's position saved (4 Nov).** Orders now carry `positions_all`: each element's spot by key
+  (badgeL/R, nameL/R, numL/R, text boxes), so the coming shin pad Photoshop export can place both pads' name, number
+  and badge where the customer did. The older `positions` fields only held the left ones.
 - **1.5.1 — many armband orders at once (3 Nov).** Orders list → Bulk actions → "Download armbands for Photoshop"
   gives one `bespoke-photoshop-batch-1` file with every single-sided armband line in the ticked orders. The script
   files each into its club folder under `\\DS718\nld\BEspoke\Armbands\Orders` (a folder whose name the club starts
