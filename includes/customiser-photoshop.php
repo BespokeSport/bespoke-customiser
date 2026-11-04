@@ -46,6 +46,28 @@ function bespoke_ps_is_armband( $customisation ) {
 	return $base === 'armbands';
 }
 
+/**
+ * Which Photoshop build an order line gets: 'armbands', 'shinpads' or ''.
+ * Shin pads only as their own product type: sleeves and grip socks are
+ * printed differently.
+ *
+ * @param array $customisation Decoded _bespoke_customisation.
+ * @return string
+ */
+function bespoke_ps_kind( $customisation ) {
+	if ( bespoke_ps_is_armband( $customisation ) ) {
+		return 'armbands';
+	}
+	return ( (string) ( $customisation['type'] ?? '' ) ) === 'shinpads' ? 'shinpads' : '';
+}
+
+/** The order file for one line, whichever product it is. */
+function bespoke_ps_build_payload( $order, $item, $customisation ) {
+	return bespoke_ps_kind( $customisation ) === 'shinpads'
+		? bespoke_ps_payload_shinpads( $order, $item, $customisation )
+		: bespoke_ps_payload( $order, $item, $customisation );
+}
+
 /* ── The button, under the order line's spec card ───────────────────────── */
 
 add_action( 'woocommerce_after_order_itemmeta', 'bespoke_ps_button', 20, 3 );
@@ -55,7 +77,7 @@ function bespoke_ps_button( $item_id, $item, $product ) {
 		return;
 	}
 	$customisation = json_decode( (string) $item->get_meta( '_bespoke_customisation' ), true );
-	if ( ! is_array( $customisation ) || ! bespoke_ps_is_armband( $customisation ) ) {
+	if ( ! is_array( $customisation ) || bespoke_ps_kind( $customisation ) === '' ) {
 		return;
 	}
 	$url = wp_nonce_url(
@@ -92,14 +114,15 @@ function bespoke_ps_export() {
 	}
 
 	$customisation = json_decode( (string) $item->get_meta( '_bespoke_customisation' ), true );
-	if ( ! is_array( $customisation ) || ! bespoke_ps_is_armband( $customisation ) ) {
-		wp_die( 'This order line is not a single-sided armband.', 400 );
+	if ( ! is_array( $customisation ) || bespoke_ps_kind( $customisation ) === '' ) {
+		wp_die( 'This order line is not a single-sided armband or shin pads.', 400 );
 	}
 
-	$payload = bespoke_ps_payload( $order, $item, $customisation );
+	$payload = bespoke_ps_build_payload( $order, $item, $customisation );
 
+	$size = isset( $payload['size_cm'] ) ? $payload['size_cm'] . 'cm' : $payload['size'];
 	$name = sanitize_file_name(
-		$order->get_order_number() . ' ' . $payload['club'] . ' ' . $payload['design']['label'] . ' ' . $payload['size_cm'] . 'cm.json'
+		$order->get_order_number() . ' ' . $payload['club'] . ' ' . $payload['design']['label'] . ' ' . $size . '.json'
 	);
 
 	nocache_headers();
@@ -119,7 +142,7 @@ add_filter( 'bulk_actions-woocommerce_page_wc-orders', 'bespoke_ps_bulk_action' 
 add_filter( 'bulk_actions-edit-shop_order', 'bespoke_ps_bulk_action' );
 
 function bespoke_ps_bulk_action( $actions ) {
-	$actions['bespoke_photoshop'] = 'Download armbands for Photoshop';
+	$actions['bespoke_photoshop'] = 'Download for Photoshop';
 	return $actions;
 }
 
@@ -147,8 +170,8 @@ function bespoke_ps_bulk_download( $redirect, $action, $ids ) {
 		}
 		foreach ( $order->get_items() as $item ) {
 			$customisation = json_decode( (string) $item->get_meta( '_bespoke_customisation' ), true );
-			if ( is_array( $customisation ) && bespoke_ps_is_armband( $customisation ) ) {
-				$orders[]  = bespoke_ps_payload( $order, $item, $customisation );
+			if ( is_array( $customisation ) && bespoke_ps_kind( $customisation ) !== '' ) {
+				$orders[]  = bespoke_ps_build_payload( $order, $item, $customisation );
 				$numbers[] = $order->get_order_number();
 			}
 		}
@@ -179,7 +202,7 @@ add_action( 'admin_notices', function () {
 	if ( empty( $_GET['bespoke_ps_none'] ) ) {
 		return;
 	}
-	echo '<div class="notice notice-warning is-dismissible"><p>None of the chosen orders has a single-sided armband to download for Photoshop.</p></div>';
+	echo '<div class="notice notice-warning is-dismissible"><p>None of the chosen orders has a single-sided armband or shin pads to download for Photoshop.</p></div>';
 } );
 
 /**
@@ -291,6 +314,174 @@ function bespoke_ps_payload( $order, $item, $customisation ) {
 		'notes'      => (string) ( $d['notes'] ?? '' ),
 		'preview'    => (string) ( $d['preview_url'] ?? '' ),
 	];
+}
+
+/* ── Shin pads ────────────────────────────────────────────────────────────
+ * Nick keeps one PSD per design (both pads, Large) and places the finished
+ * sheet into his Small / Medium files (Nick, 4 Nov 2026). The preview draws
+ * each pad as the design's pad-base SVG centred on (603.5, 593): left pad
+ * x 114.5–553.5, right 655.5–1092.5, both y 181.5–1004.5 of 1200 (measured
+ * from the live site's Pads-Base-V6 files, 4 Nov 2026). The print pads are a
+ * different shape, so a spot goes out as fractions of its own pad:
+ *   fx, fy  0 … 1 across and down the pad
+ *   s       a badge's box, or text's size, as a share of the pad's width
+ * The left pad's spots also came from the old single fields, so orders from
+ * before positions_all (1.5.2) fill the right pad by moving the left one over. */
+
+const BESPOKE_PS_PADS = [
+	'L' => [ 'x0' => 114.5, 'y0' => 181.5, 'x1' => 553.5,  'y1' => 1004.5 ],
+	'R' => [ 'x0' => 655.5, 'y0' => 181.5, 'x1' => 1092.5, 'y1' => 1004.5 ],
+];
+
+/**
+ * Everything the script needs for one pair of shin pads.
+ *
+ * @param WC_Order              $order
+ * @param WC_Order_Item_Product $item
+ * @param array                 $customisation
+ * @return array
+ */
+function bespoke_ps_payload_shinpads( $order, $item, $customisation ) {
+	$d       = (array) ( $customisation['data'] ?? [] );
+	$colours = (array) ( $d['colours'] ?? [] );
+	$hidden  = (array) ( $d['hidden_elements'] ?? [] );
+	$rot     = (array) ( $d['rotation'] ?? [] );
+	$all     = (array) ( $d['positions_all'] ?? [] );
+	$pos     = (array) ( $d['positions'] ?? [] );
+	$badge   = (array) ( $d['badge'] ?? [] );
+
+	$club = trim( (string) $order->get_meta( '_billing_club' ) );
+	if ( $club === '' ) {
+		$club = trim( (string) $order->get_billing_company() );
+	}
+	if ( $club === '' ) {
+		$club = trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() );
+	}
+
+	// "SMALL" / "Medium" / "L" … → Small, Medium or Large.
+	$raw_size = trim( (string) ( $d['size'] ?? '' ) );
+	$first    = strtolower( substr( $raw_size, 0, 1 ) );
+	$size     = $first === 's' ? 'Small' : ( $first === 'm' ? 'Medium' : 'Large' );
+
+	$slug  = (string) ( $d['design'] ?? '' );
+	$label = function_exists( 'bespoke_design_label' ) ? bespoke_design_label( $slug ) : $slug;
+
+	// Where each element sits: the full set when the order has it, else the
+	// left ones from the old fields and the right ones moved across a pad.
+	$left_spot = [
+		'badgeL' => [ 'x' => (float) ( $badge['x'] ?? 330 ), 'y' => (float) ( $badge['y'] ?? 400 ) ],
+		'nameL'  => [ 'x' => (float) ( $pos['name']['x'] ?? 330 ), 'y' => (float) ( $pos['name']['y'] ?? 700 ) ],
+		'numL'   => [ 'x' => (float) ( $pos['number']['x'] ?? 330 ), 'y' => (float) ( $pos['number']['y'] ?? 820 ) ],
+	];
+	$spot = function ( $key ) use ( $all, $left_spot ) {
+		if ( isset( $all[ $key ]['x'], $all[ $key ]['y'] ) ) {
+			return [ 'x' => (float) $all[ $key ]['x'], 'y' => (float) $all[ $key ]['y'] ];
+		}
+		$l    = $left_spot[ substr( $key, 0, -1 ) . 'L' ];
+		$move = substr( $key, -1 ) === 'R' ? BESPOKE_PS_PADS['R']['x0'] - BESPOKE_PS_PADS['L']['x0'] : 0;
+		return [ 'x' => $l['x'] + $move, 'y' => $l['y'] ];
+	};
+
+	$images = [];
+	if ( ! empty( $badge['url'] ) ) {
+		$images['club'] = bespoke_ps_image( (string) $badge['url'] );
+	}
+
+	$pads = [];
+	foreach ( [ 'L' => 'left', 'R' => 'right' ] as $side => $word ) {
+		$pad   = [ 'name' => null, 'number' => null, 'badge' => null ];
+		$words = (string) ( $d[ $word ]['name'] ?? '' );
+		if ( $words !== '' && ! in_array( 'name' . $side, $hidden, true ) ) {
+			$p           = $spot( 'name' . $side );
+			$pad['name'] = array_merge(
+				[ 'text' => $words, 'font' => (string) ( $d['fonts']['name'] ?? '' ), 'colour' => (string) ( $colours['name_text'] ?? '' ), 'rotation' => round( (float) ( $rot[ 'name' . $side ] ?? 0 ), 1 ) ],
+				bespoke_ps_pad_place( $side, $p['x'], $p['y'], (float) ( $pos['name']['size'] ?? 90 ) )
+			);
+		}
+		$number = (string) ( $d[ $word ]['number'] ?? '' );
+		if ( $number !== '' && ! in_array( 'num' . $side, $hidden, true ) ) {
+			$p             = $spot( 'num' . $side );
+			$pad['number'] = array_merge(
+				[ 'text' => $number, 'font' => (string) ( $d['fonts']['number'] ?? '' ), 'colour' => (string) ( $colours['number_text'] ?? '' ), 'rotation' => round( (float) ( $rot[ 'num' . $side ] ?? 0 ), 1 ) ],
+				bespoke_ps_pad_place( $side, $p['x'], $p['y'], (float) ( $pos['number']['size'] ?? 155 ) )
+			);
+		}
+		if ( isset( $images['club'] ) && ! in_array( 'badge' . $side, $hidden, true ) ) {
+			$p            = $spot( 'badge' . $side );
+			$pad['badge'] = array_merge(
+				[ 'image' => 'club', 'rotation' => round( (float) ( $rot[ 'badge' . $side ] ?? 0 ), 1 ) ],
+				bespoke_ps_pad_place( $side, $p['x'], $p['y'], (float) ( $badge['size'] ?? 210 ) )
+			);
+		}
+		$pads[ $side ] = $pad;
+	}
+
+	return [
+		'format'    => 'bespoke-photoshop-1',
+		'kind'      => 'shinpads',
+		'made'      => gmdate( 'c' ),
+		'order'     => (string) $order->get_order_number(),
+		'item_id'   => (int) $item->get_id(),
+		'club'      => $club,
+		'customer'  => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
+		'product'   => $item->get_name(),
+		'type'      => (string) ( $customisation['type'] ?? '' ),
+		'quantity'  => (int) $item->get_quantity(),
+		'size'      => $size,
+		'size_raw'  => $raw_size,
+		'design'    => [ 'slug' => $slug, 'label' => $label ],
+		'zones'     => bespoke_ps_design_zones( $slug, $colours ),
+		'pads'      => $pads,
+		'images'    => $images,
+		'notes'     => (string) ( $d['notes'] ?? '' ),
+		'preview'   => (string) ( $d['preview_url'] ?? '' ),
+		'positions' => $all ? 'exact' : 'left pad copied across',
+	];
+}
+
+/** A spot on pad L or R → fractions of that pad (see above). */
+function bespoke_ps_pad_place( $side, $x, $y, $size ) {
+	$p = BESPOKE_PS_PADS[ $side ];
+	$w = $p['x1'] - $p['x0'];
+	$h = $p['y1'] - $p['y0'];
+	return [
+		'fx'  => round( ( $x - $p['x0'] ) / $w, 4 ),
+		'fy'  => round( ( $y - $p['y0'] ) / $h, 4 ),
+		's'   => round( $size / $w, 4 ),
+		'raw' => [ 'x' => $x, 'y' => $y, 'size' => $size ],
+	];
+}
+
+/**
+ * The design's colours under the names Nick's design files use: the first
+ * layer is "BG", the rest keep the design's own layer names ("Pattern",
+ * "Pattern 2" …) in the design's order — Tramline lists Pattern 2 first.
+ *
+ * @param string $slug
+ * @param array  $colours The order's colours.
+ * @return array[] [ { name, colour, gradient } ]
+ */
+function bespoke_ps_design_zones( $slug, $colours ) {
+	$pats   = (array) ( $colours['patterns'] ?? [] );
+	$grads  = (array) ( $colours['pattern_gradients'] ?? [] );
+	$layers = [];
+	$posts  = get_posts( [
+		'post_type'        => 'bespoke_design',
+		'name'             => $slug,
+		'posts_per_page'   => 1,
+		'post_status'      => 'any',
+		'suppress_filters' => true,
+	] );
+	if ( $posts ) {
+		$layers = array_values( (array) get_post_meta( $posts[0]->ID, '_bespoke_layers', true ) );
+	}
+	$zones = [ [ 'name' => 'BG', 'colour' => (string) ( $colours['background'] ?? '' ), 'gradient' => $colours['bg_gradient'] ?? null ] ];
+	$count = max( count( $layers ) - 1, count( $pats ) );
+	for ( $i = 0; $i < $count; $i++ ) {
+		$name    = isset( $layers[ $i + 1 ]['label'] ) && $layers[ $i + 1 ]['label'] !== '' ? (string) $layers[ $i + 1 ]['label'] : ( $i === 0 ? 'Pattern' : 'Pattern ' . ( $i + 1 ) );
+		$zones[] = [ 'name' => $name, 'colour' => (string) ( $pats[ $i ] ?? '' ), 'gradient' => $grads[ $i ] ?? null ];
+	}
+	return $zones;
 }
 
 /** One badge spot, its position as fractions of the preview strip. */

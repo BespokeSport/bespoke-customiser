@@ -34,6 +34,21 @@ app.bringToFront();
     var SETTINGS = new File(Folder.userData + '/BEspoke Order settings.txt');
     var DEFAULT_MASTERS = '//DS718/nld/BEspoke/BEspokesports Web/BEspoke Customiser';
     var DEFAULT_ORDERS = '//DS718/nld/BEspoke/Armbands/Orders';   // holds a folder per club
+    // Shin pads: one design file per design (both pads, Large), and Nick's
+    // Small / Medium files, which each hold the finished design as a smart
+    // object called "Design" in both pads (Nick, 4 Nov 2026).
+    var SHIN_DESIGNS = '//DS718/nld/BEspoke/Shin Pads/00 Designs';
+    var SHIN_SIZE_FILES = {
+        Small: '//DS718/nld/BEspoke/Shin Pads/ShinPads Small 15cm.psd',
+        Medium: '//DS718/nld/BEspoke/Shin Pads/ShinPads Medium 17cm.psd'
+    };
+    var SHIN_SIZE_NAMES = { Small: 'Small 15cm', Medium: 'Medium 17cm', Large: 'Large' };
+    var DEFAULT_SHIN_ORDERS = '//DS718/nld/BEspoke/Shin Pads/0 ORDERS';
+    // Website design names that differ from the design file's name.
+    var SHIN_ALIASES = { grungearrow: 'arrowgrunge' };
+    // Each pad's box in the design files, used when the pad's mask can't be
+    // read (measured from "00 Relentless.psd", 4 Nov 2026).
+    var PAD_DEFAULT = { L: { x0: 160, y0: 74, w: 1599, h: 2341 }, R: { x0: 1757, y0: 74, w: 1599, h: 2341 } };
     var MASTER_NAME = { 5: '5cm Armband V5.psd', 8: '8cm Armband V5.psd' };
     // Website design names that differ from the master's group names.
     var ALIASES = { retro: 'retropompey', side: 'teamside' };
@@ -117,16 +132,21 @@ app.bringToFront();
             report.push(decodeURI(picked[p].name) + '\n  - Could not read it: ' + e.message);
         }
     }
-    var ordersRoot = null;
-    for (var j = 0; j < jobs.length && !ordersRoot; j++) {
-        if (jobs[j].folder) continue;
-        ordersRoot = new Folder(settings.orders || DEFAULT_ORDERS);
-        if (!ordersRoot.exists) {
-            ordersRoot = Folder.selectDialog('Choose your Orders folder (the one holding the club folders)');
-            if (!ordersRoot) return;
+    // Each product files into its own orders folder: armbands into
+    // Armbands\Orders, shin pads into Shin Pads\0 ORDERS.
+    var roots = {};
+    function ordersRootFor(kind) {
+        if (roots[kind]) return roots[kind];
+        var shin = kind === 'shinpads';
+        var key = shin ? 'ordersShin' : 'orders';
+        var f = new Folder(settings[key] || (shin ? DEFAULT_SHIN_ORDERS : DEFAULT_ORDERS));
+        if (!f.exists) {
+            f = Folder.selectDialog('Choose your ' + (shin ? 'shin pad' : 'armband') + ' orders folder (the one holding the club folders)');
+            if (!f) throw new Error('No orders folder was chosen');
         }
-        settings.orders = ordersRoot.fsName;
+        settings[key] = f.fsName;
         writeSettings(settings);
+        return (roots[kind] = f);
     }
     // Every built file stays open, ready to print (Nick, 3 Nov 2026: closing
     // them in a batch meant finding and opening each one again).
@@ -151,18 +171,18 @@ app.bringToFront();
                 if (!o || o.format !== 'bespoke-photoshop-1') throw new Error('This is not a BEspoke order');
                 var folder = job.folder;
                 if (!folder) {
-                    folder = clubFolder(ordersRoot, o.club, notes);
-                    writeText(new File(folder.fsName + '/' + safeName(o.order + ' ' + o.club + ' ' + o.design.label + ' ' + o.size_cm + 'cm') + '.json'), toJson(o));
+                    folder = clubFolder(ordersRootFor(o.kind), o.club, notes);
+                    writeText(new File(folder.fsName + '/' + safeName(o.order + ' ' + o.club + ' ' + o.design.label + ' ' + sizeText(o)) + '.json'), toJson(o));
                 }
                 if (!job.folder && new File(folder.fsName + '/' + psdStem(o) + '.psd').exists) {
                     notes.push('Already built in ' + decodeURI(folder.name) + ', so skipped');
                 } else {
-                    saved = build(o, folder, notes);
+                    saved = o.kind === 'shinpads' ? buildShinPads(o, folder, notes) : build(o, folder, notes);
                 }
             } catch (e) {
                 notes.push('Stopped: ' + e.message + (e.line ? ' (script line ' + e.line + ')' : ''));
             }
-            var title = o ? (o.order + ' ' + o.club + ': ' + (o.design ? o.design.label : '') + ' ' + o.size_cm + 'cm') : 'Order';
+            var title = o ? (o.order + ' ' + o.club + ': ' + (o.design ? o.design.label : '') + ' ' + sizeText(o) + (o.kind === 'shinpads' ? ' shin pads' : '')) : 'Order';
             report.push(title + (saved ? '\n  Saved as ' + saved : '') +
                 (notes.length ? '\n  - ' + notes.join('\n  - ') : '\n  All done.'));
         }
@@ -174,8 +194,9 @@ app.bringToFront();
     // A long run's list won't fit on screen, so it is also saved as a file.
     var full = report.join('\n\n');
     var lines = full.split('\n');
-    if (ordersRoot) {
-        try { writeText(new File(ordersRoot.fsName + '/BEspoke Order - last run.txt'), full.replace(/\n/g, '\r\n')); } catch (e) {}
+    for (var rk in roots) {
+        if (!roots.hasOwnProperty(rk)) continue;
+        try { writeText(new File(roots[rk].fsName + '/BEspoke Order - last run.txt'), full.replace(/\n/g, '\r\n')); } catch (e) {}
     }
     if (lines.length > 35) {
         full = lines.slice(0, 35).join('\n') + '\n\n…and more: the full list is in "BEspoke Order - last run.txt" in the Orders folder.';
@@ -268,6 +289,247 @@ app.bringToFront();
         return path;
     }
 
+    // ── One pair of shin pads ─────────────────────────────────────────────────
+    // The design file (both pads, Large) is filled in and saved; for Small or
+    // Medium it then goes into Nick's size file in place of "Design". The
+    // design file's own example names, numbers and badges are its style
+    // guide: each new name copies the look of the one it replaces, then the
+    // examples are hidden.
+    function buildShinPads(order, folder, notes) {
+        var designFile = findShinDesign(order.design);
+        if (!designFile) throw new Error('No design file for "' + order.design.label + '" in ' + SHIN_DESIGNS);
+        var sizeName = SHIN_SIZE_NAMES[order.size] || 'Large';
+        var large = order.size === 'Large' || !SHIN_SIZE_FILES[order.size];
+
+        var doc = app.open(designFile);
+        var out = large ? outputFile(order, folder)
+            : freeFile(folder, safeName(order.order + ' ' + order.design.label + ' shin pads Large (for ' + sizeName + ')'));
+        doc.saveAs(out, new PhotoshopSaveOptions(), false, Extension.LOWERCASE);
+
+        function step(name, fn) {
+            try { fn(); } catch (e) { notes.push(name + ' went wrong: ' + e.message + (e.line ? ' (script line ' + e.line + ')' : '')); }
+        }
+        var res = doc.resolution;
+        step('The colours', function () { colourZones(doc, order, notes); });
+
+        var tpl = findPadTemplates(doc);
+        var boxes = padBoxes(doc);
+        var files = badgeFiles(order, folder, notes);
+        var sides = ['L', 'R'];
+        for (var s = 0; s < sides.length; s++) {
+            (function (side) {
+                var pad = (order.pads && order.pads[side]) || {};
+                var box = boxes[side];
+                var word = side === 'L' ? 'left' : 'right';
+                step('The ' + word + ' name', function () { padText(doc, tpl.names[side], pad.name, box, res, notes); });
+                step('The ' + word + ' number', function () { padText(doc, tpl.numbers[side], pad.number, box, res, notes); });
+                step('The ' + word + ' badge', function () { padBadge(doc, tpl.badges[side], pad.badge, box, files, notes, word); });
+            })(sides[s]);
+        }
+        // The examples go once everything has copied their look.
+        var all = [].concat(tpl.names.L, tpl.names.R, tpl.numbers.L, tpl.numbers.R, tpl.badges.L, tpl.badges.R);
+        for (var a = 0; a < all.length; a++) all[a].visible = false;
+
+        if (order.quantity > 1) notes.push('The order is for ' + order.quantity + ' pairs: print this ' + order.quantity + ' times');
+        if (order.positions && order.positions !== 'exact') notes.push('An older order: the right pad copies the left pad\'s layout, so check it');
+        if (order.notes) notes.push('Customer note: ' + order.notes);
+        doc.save();
+        if (large) return out.fsName;
+
+        // Small or Medium: Nick's size file, with this design in "Design".
+        var sizeFile = new File(SHIN_SIZE_FILES[order.size]);
+        if (!sizeFile.exists) throw new Error('Cannot find ' + decodeURI(sizeFile.name));
+        var sdoc = app.open(sizeFile);
+        var final = outputFile(order, folder);
+        sdoc.saveAs(final, new PhotoshopSaveOptions(), false, Extension.LOWERCASE);
+        var target = findNamed(sdoc, 'Design');
+        if (!target) throw new Error('No "Design" smart object in ' + decodeURI(sizeFile.name));
+        sdoc.activeLayer = target;
+        var d = new ActionDescriptor();
+        d.putPath(cTID('null'), out);
+        executeAction(sTID('placedLayerReplaceContents'), d, DialogModes.NO);
+        sdoc.save();
+        // The size file is the one to print; the Large one stays saved beside it.
+        doc.close(SaveOptions.DONOTSAVECHANGES);
+        app.activeDocument = sdoc;
+        return final.fsName;
+    }
+
+    // "00 Relentless.psd" for Relentless. A file that starts with a number
+    // wins over one that doesn't ("00 Viper" over an older "Viper").
+    function findShinDesign(design) {
+        var want = [norm(design.label), norm(design.slug)];
+        if (SHIN_ALIASES[want[0]]) want.push(SHIN_ALIASES[want[0]]);
+        if (SHIN_ALIASES[want[1]]) want.push(SHIN_ALIASES[want[1]]);
+        var files = new Folder(SHIN_DESIGNS).getFiles('*.psd');
+        var best = null, bestNumbered = false;
+        for (var i = 0; i < files.length; i++) {
+            var stem = decodeURI(files[i].name).replace(/\.psd$/i, '');
+            var numbered = /^\d+\s/.test(stem);
+            var key = norm(stem.replace(/^\d+\s+/, ''));
+            var hit = false;
+            for (var w = 0; w < want.length; w++) if (want[w] && key === want[w]) hit = true;
+            if (hit && (!best || (numbered && !bestNumbered))) { best = files[i]; bestNumbered = numbered; }
+        }
+        return best;
+    }
+
+    // Each website colour onto every visible layer of that name ("BG",
+    // "Pattern 2" …). A colour with no layer is left for Nick, and said so.
+    function colourZones(doc, order, notes) {
+        var layers = visibleLayers(doc);
+        var zones = order.zones || [];
+        for (var z = 0; z < zones.length; z++) {
+            var zone = zones[z];
+            var colour = zone.colour;
+            if (zone.gradient) {
+                notes.push(zone.name + ' was a gradient (' + zone.gradient.from + ' to ' + zone.gradient.to + '); it has been set to the first colour');
+                colour = zone.gradient.from;
+            }
+            if (!colour) continue;
+            var hits = 0;
+            for (var i = 0; i < layers.length; i++) {
+                if (layers[i].typename === 'LayerSet' || norm(layers[i].name) !== norm(zone.name)) continue;
+                if (setOverlay(layers[i], hexToRgb(colour))) hits++;
+                else notes.push('"' + layers[i].name + '" has no Color Overlay, so it kept its colour');
+            }
+            if (!hits) notes.push('No "' + zone.name + '" layer in ' + order.design.label + ': set it to ' + colour + ' by hand');
+        }
+    }
+    // Every layer and group that shows (not inside a hidden group), top first.
+    function visibleLayers(parent) {
+        var out = [];
+        for (var i = 0; i < parent.layers.length; i++) {
+            var l = parent.layers[i];
+            if (!l.visible) continue;
+            out.push(l);
+            if (l.typename === 'LayerSet') out = out.concat(visibleLayers(l));
+        }
+        return out;
+    }
+    function findNamed(parent, name) {
+        for (var i = 0; i < parent.layers.length; i++) {
+            var l = parent.layers[i];
+            if (l.typename === 'LayerSet') {
+                var inner = findNamed(l, name);
+                if (inner) return inner;
+            } else if (norm(l.name) === norm(name)) {
+                return l;
+            }
+        }
+        return null;
+    }
+
+    // The design file's examples, by pad: text that is only digits is a
+    // number, other text a name, and a badge-sized picture near the top of a
+    // pad a badge. Listed bottom first, so copies stack the same way.
+    function findPadTemplates(doc) {
+        var t = { names: { L: [], R: [] }, numbers: { L: [], R: [] }, badges: { L: [], R: [] } };
+        var mid = doc.width.as('px') / 2;
+        var layers = visibleLayers(doc).reverse();
+        for (var i = 0; i < layers.length; i++) {
+            var l = layers[i];
+            if (l.typename === 'LayerSet') continue;
+            var b = pxBounds(l.bounds);
+            var side = (b[0] + b[2]) / 2 < mid ? 'L' : 'R';
+            if (l.kind === LayerKind.TEXT) {
+                var words = trim(l.textItem.contents);
+                if (!words) continue;
+                (/^\d+$/.test(words) ? t.numbers : t.names)[side].push(l);
+                continue;
+            }
+            var n = norm(l.name);
+            if (n === 'bg' || n.indexOf('pattern') === 0 || n === 'design' || n === 'background') continue;
+            var w = b[2] - b[0], h = b[3] - b[1];
+            if (w > 450 && w < 1250 && h > 450 && h < 1350 && b[1] < 900) t.badges[side].push(l);
+        }
+        return t;
+    }
+
+    // Each pad's box from its group's mask; the usual boxes if they can't be read.
+    function padBoxes(doc) {
+        var found = [];
+        var sets = visibleLayers(doc);
+        for (var i = 0; i < sets.length; i++) {
+            var g = sets[i];
+            if (g.typename !== 'LayerSet' || !holdsColour(g)) continue;
+            var b = maskBounds(doc, g);
+            if (!b) continue;
+            var w = b[2] - b[0], h = b[3] - b[1];
+            if (w > 1200 && w < 2100 && h > 1800) found.push({ x0: b[0], y0: b[1], w: w, h: h });
+        }
+        if (found.length < 2) return PAD_DEFAULT;
+        found.sort(function (a, b) { return a.x0 - b.x0; });
+        return { L: found[0], R: found[found.length - 1] };
+    }
+    function holdsColour(set) {
+        for (var i = 0; i < set.layers.length; i++) {
+            var l = set.layers[i];
+            var n = norm(l.name);
+            if (n === 'bg' || n.indexOf('pattern') === 0) return true;
+            if (l.typename === 'LayerSet' && holdsColour(l)) return true;
+        }
+        return false;
+    }
+    function maskBounds(doc, set) {
+        try {
+            doc.activeLayer = set;
+            var d = new ActionDescriptor();
+            var sel = new ActionReference();
+            sel.putProperty(cTID('Chnl'), cTID('fsel'));
+            d.putReference(cTID('null'), sel);
+            var mask = new ActionReference();
+            mask.putEnumerated(cTID('Chnl'), cTID('Chnl'), cTID('Msk '));
+            d.putReference(cTID('T   '), mask);
+            executeAction(cTID('setd'), d, DialogModes.NO);
+            var b = doc.selection.bounds;
+            doc.selection.deselect();
+            return [b[0].as('px'), b[1].as('px'), b[2].as('px'), b[3].as('px')];
+        } catch (e) {
+            try { doc.selection.deselect(); } catch (e2) {}
+            return null;
+        }
+    }
+
+    // A name or number on one pad: a copy of each example layer (fill and
+    // outline stack the same way), or plain text if the file has none.
+    function padText(doc, examples, t, box, res, notes) {
+        if (!t || !box) return;
+        var x = box.x0 + t.fx * box.w, y = box.y0 + t.fy * box.h, px = t.s * box.w;
+        if (!examples.length) {
+            makeTextAt(doc, null, t, x, y, px, res, notes, null, null);
+            return;
+        }
+        for (var i = 0; i < examples.length; i++) {
+            makeTextAt(examples[i].parent, examples[i], t, x, y, px, res, notes, null, examples[i]);
+        }
+    }
+    // A badge on one pad, where the example badge sits in the layer order.
+    function padBadge(doc, examples, b, box, files, notes, word) {
+        if (!b || !box || !files[b.image]) return;
+        var anchor = examples.length ? examples[examples.length - 1] : doc.layers[0];
+        var wasVisible = anchor.visible;
+        doc.activeLayer = anchor;
+        var layer = placeFile(files[b.image]);
+        anchor.visible = wasVisible;
+        layer.name = 'Badge ' + word;
+        if (isBlank(layer)) throw new Error('the picture placed as an empty layer');
+        var bounds = pxBounds(layer.bounds);
+        var want = b.s * box.w;
+        if (want > 0) {
+            var pct = want / Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]) * 100;
+            layer.resize(pct, pct, AnchorPosition.MIDDLECENTER);
+        }
+        moveCentre(layer, box.x0 + b.fx * box.w, box.y0 + b.fy * box.h);
+        if (b.rotation) layer.rotate(b.rotation, AnchorPosition.MIDDLECENTER);
+    }
+    // A file name not yet used in the folder.
+    function freeFile(folder, stem) {
+        var f = new File(folder.fsName + '/' + stem + '.psd');
+        for (var n = 2; f.exists; n++) f = new File(folder.fsName + '/' + stem + ' (' + n + ').psd');
+        return f;
+    }
+
     // One order, or a Bulk actions file of many.
     function readOrderFile(file) {
         file.encoding = 'UTF-8';
@@ -286,7 +548,11 @@ app.bringToFront();
         return trim(String(s).replace(/[\\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' '));
     }
     function psdStem(order) {
+        if (order.kind === 'shinpads') return safeName(order.order + ' ' + order.design.label + ' shin pads ' + SHIN_SIZE_NAMES[order.size]);
         return safeName(order.order + ' ' + order.design.label + ' ' + order.size_cm + 'cm ' + order.thickness + 'cm band');
+    }
+    function sizeText(order) {
+        return order.kind === 'shinpads' ? String(order.size) : order.size_cm + 'cm';
     }
     // <folder>/<order> <design> <size>cm <thickness>cm band.psd, never over an existing file
     function outputFile(order, folder) {
@@ -509,7 +775,14 @@ app.bringToFront();
     // fit (main text only): { height, width } in px — scale the text so its
     // letters stand that tall, but no wider than width.
     function makeText(band, style, t, geo, notes, fit) {
-        var layer = band.artLayers.add();
+        var px = t.s > 0 ? t.s * geo.height : geo.height / 2;
+        return makeTextAt(band, style, t, geo.cx + t.fx * geo.half, geo.cy + t.fy * geo.height, px, geo.res, notes, fit, null);
+    }
+    // The same, centred on (x, y) at px pixels tall-ish, in any group; with
+    // `above`, the new layer goes straight above that one.
+    function makeTextAt(parent, style, t, x, y, px, res, notes, fit, above) {
+        var layer = parent.artLayers.add();
+        if (above) layer.move(above, ElementPlacement.PLACEBEFORE);
         layer.kind = LayerKind.TEXT;
         layer.name = t.text;
         var ti = layer.textItem;
@@ -523,9 +796,7 @@ app.bringToFront();
             if (fallback) ti.font = fallback;
             if (t.font) notes.push('Font "' + t.font + '" is not installed, so "' + t.text + '" uses the master\'s font');
         }
-        var px = t.s > 0 ? t.s * geo.height : geo.height / 2;
-        ti.size = new UnitValue(px * 72 / geo.res, 'pt');
-        var x = geo.cx + t.fx * geo.half, y = geo.cy + t.fy * geo.height;
+        ti.size = new UnitValue(px * 72 / res, 'pt');
         // Capitals sit about 0.7 of the size tall, so the baseline is ~0.35 below the middle.
         ti.position = [new UnitValue(x, 'px'), new UnitValue(y + px * 0.35, 'px')];
         if (fit && fit.height > 0 && !isBlank(layer)) {
@@ -535,7 +806,7 @@ app.bringToFront();
                 var ratio = fit.height / h;
                 if (fit.width > 0 && w * ratio > fit.width) ratio = fit.width / w;
                 px = px * ratio;
-                ti.size = new UnitValue(px * 72 / geo.res, 'pt');
+                ti.size = new UnitValue(px * 72 / res, 'pt');
             }
         }
         if (style) copyStyle(style, layer);
@@ -597,11 +868,9 @@ app.bringToFront();
     }
 
     // ── Badges ──────────────────────────────────────────────────────────────
-    // Returns the badge layers it placed. Each badge picture is also saved in
-    // the club folder ("7732 badge.png"), where Nick keeps them.
-    function placeBadges(doc, band, group, order, geo, notes, step, folder) {
-        var badges = order.badges || [];
-        var placed = [];
+    // Each badge picture saved in the club folder ("7732 badge.png"), where
+    // Nick keeps them; returns { club: File, second: File }.
+    function badgeFiles(order, folder, notes) {
         var files = {};
         for (var key in order.images) {
             if (!order.images.hasOwnProperty(key)) continue;
@@ -621,6 +890,13 @@ app.bringToFront();
             }
             files[key] = f;
         }
+        return files;
+    }
+    // Returns the badge layers it placed.
+    function placeBadges(doc, band, group, order, geo, notes, step, folder) {
+        var badges = order.badges || [];
+        var placed = [];
+        var files = badgeFiles(order, folder, notes);
         for (var i = 0; i < badges.length; i++) {
             (function (b) {
                 if (!files[b.image]) return;

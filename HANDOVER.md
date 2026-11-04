@@ -1569,6 +1569,14 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.3 — shin pads download for Photoshop (4 Nov).** The button and the Bulk action ("Download for Photoshop")
+  now cover shin pads too (type `shinpads` only). The order file has `kind: shinpads`, the Small/Medium/Large size,
+  the design's colours under its own layer names (`zones`: BG first, then "Pattern", "Pattern 2" … in the design's
+  order — Tramline lists Pattern 2 first), and each pad's name, number and badge as fractions of that pad. The
+  preview pads are x 114.5–553.5 and 655.5–1092.5, y 181.5–1004.5 of 1200 (pad-base SVG centred on 603.5, 593).
+  The script opens the design's file in `\\DS718\nld\BEspoke\Shin Pads\00 Designs`, colours it, copies each example
+  name/number's style onto new text (digits-only text is a number), places the badges, hides the examples, saves it
+  Large, and for Small/Medium puts it into the "Design" smart object of Nick's size file with Replace Contents.
 - **1.5.2 — every element's position saved (4 Nov).** Orders now carry `positions_all`: each element's spot by key
   (badgeL/R, nameL/R, numL/R, text boxes), so the coming shin pad Photoshop export can place both pads' name, number
   and badge where the customer did. The older `positions` fields only held the left ones.
