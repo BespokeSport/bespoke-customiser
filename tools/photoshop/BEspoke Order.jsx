@@ -234,6 +234,7 @@ app.bringToFront();
             var row2 = rowBox(tiers[1], doc);
             var inBand = band.duplicate();
             inBand.translate(0, row2.top - row.top);
+            uncopyNames(inBand);
             inBand.name = band.name + ' INSIDE';
             band.name = band.name + ' OUTSIDE';
             inside = {
@@ -330,6 +331,19 @@ app.bringToFront();
         // Badges, above the design and under the text, moved out if they touch it
         var badgeLayers = placeBadges(doc, band, group, face, geo, notes, step, folder);
         step('Spacing the badges', function () { spaceBadges(badgeLayers, mainText, geo, face, notes); });
+    }
+
+    // Photoshop names everything inside a copied group "<name> copy" or
+    // "<name> copy 2" ("Strike copy", "BG copy 13", "C copy"), so on the first
+    // double-sided test the inside's design, colours and "C" weren't found
+    // (4 Nov 2026). Put the names back.
+    function uncopyNames(set) {
+        for (var i = 0; i < set.layers.length; i++) {
+            var l = set.layers[i];
+            var plain = String(l.name).replace(/\s+copy(\s+\d+)?\s*$/i, '');
+            if (plain !== l.name) l.name = plain;
+            if (l.typename === 'LayerSet') uncopyNames(l);
+        }
     }
 
     // The inside face as fillBand wants it: its own design, colours, text and
@@ -714,7 +728,7 @@ app.bringToFront();
     function findChild(parent, name, kind) {
         for (var i = 0; i < parent.artLayers.length; i++) {
             var l = parent.artLayers[i];
-            if (norm(l.name) === norm(name) && (kind !== 'text' || l.kind === LayerKind.TEXT)) return l;
+            if (zoneKey(l.name) === zoneKey(name) && (kind !== 'text' || l.kind === LayerKind.TEXT)) return l;
         }
         return null;
     }
@@ -728,7 +742,7 @@ app.bringToFront();
         var others = [];
         for (var i = 0; i < band.layerSets.length; i++) {
             var g = band.layerSets[i];
-            var n = norm(g.name);
+            var n = zoneKey(g.name);
             var hit = false;
             for (var w = 0; w < want.length; w++) if (want[w] && n === want[w]) hit = true;
             if (hit && !found) found = g;
@@ -760,7 +774,7 @@ app.bringToFront();
         var layers = allLayers(group);
         for (var i = 0; i < layers.length; i++) {
             var l = layers[i];
-            var n = norm(l.name);
+            var n = zoneKey(l.name);
             var colour = n === 'bg' ? bg : (n.indexOf('pattern') >= 0 ? pat : '');
             if (!colour || !l.visible) continue;
             if (!setOverlay(l, hexToRgb(colour))) notes.push('"' + l.name + '" in ' + group.name + ' has no Color Overlay, so it kept its colour');
@@ -983,7 +997,12 @@ app.bringToFront();
                 step('The ' + label.toLowerCase(), function () {
                     // Placed layers land above the selected one: the design group, so
                     // badges sit inside the band group, over the design, under the "C".
-                    if (group) doc.activeLayer = group; else doc.activeLayer = band.layers[band.layers.length - 1];
+                    // Choosing a hidden layer switches it on in Photoshop, which once
+                    // showed the master's Zig Zag under the inside (4 Nov 2026).
+                    var under = group || band.layers[band.layers.length - 1];
+                    var wasVisible = under.visible;
+                    doc.activeLayer = under;
+                    under.visible = wasVisible;
                     var layer = placeFile(files[b.image]);
                     layer.name = label + (b.image === 'second' ? ' (second picture)' : '');
                     if (isBlank(layer)) throw new Error('the picture placed as an empty layer');
