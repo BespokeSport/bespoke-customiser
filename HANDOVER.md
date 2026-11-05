@@ -1569,6 +1569,11 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.5 — 32cm / 36cm armband note (5 Nov).** Under the size buttons, every armband-base product (captains,
+  double-sided, referee, remembrance …) shows `#size-note-white` when 32cm or 36cm is picked: "On 32cm and 36cm
+  bands, the design fades into white at each end. This white part sits under the arm, so it isn't seen when worn."
+  (Nick's wording, made plainer). Static HTML, so TranslatePress translates it; `bespokeSizeNote()` shows or hides
+  it from `selectSize()` and `renderSizes()`. Nick is adding the same sentence to each armband product description.
 - **1.5.4 — double-sided armbands download for Photoshop (4 Nov).** The button and Bulk action now cover
   `double_sided_armbands`. The order file is the outside as before, plus `inside` (design, colours, text, text
   boxes, badges, images, `positions`: exact / starting spots) and `double_sided`. The customiser now sends the inside

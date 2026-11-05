@@ -1120,6 +1120,9 @@ body.bespoke-customiser-standalone{font-family:"Inter",system-ui,sans-serif;back
     <!-- 3. Diameter / size buttons -->
     <div class="sec-label">Select size</div>
     <div class="size-selector" id="size-selector"></div>
+    <!-- Armbands: the longest bands fade to white at the ends, which sit under
+         the arm (Nick, 5 Nov 2026). Shown by bespokeSizeNote() on 32cm / 36cm. -->
+    <p class="hint" id="size-note-white" style="display:none;margin:8px 0 14px;">On 32cm and 36cm bands, the design fades into white at each end. This white part sits under the arm, so it isn't seen when worn.</p>
     <!-- 4. Preview + drag hint (mobile only — hidden by media query on desktop) -->
     <div class="preview-box"><div id="pb0"></div></div>
     <div class="drag-hint"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="#888" stroke-width="1.5"><circle cx="10" cy="10" r="7"/><path d="M10 6v8M6 10h8"/></svg> Drag badge to reposition · Pinch or scroll to resize</div>
@@ -2198,6 +2201,18 @@ function selectSize(size) {
   if (typeof window.updateDesignLayers === 'function') window.updateDesignLayers();
   // Reflect the new size in the headline price (variable products only).
   if (typeof bespokeRefreshPriceDisplay === 'function') bespokeRefreshPriceDisplay();
+  bespokeSizeNote();
+}
+
+// Every armband product (captains, double-sided, referee …): on a 32cm or
+// 36cm band the design fades into white at the ends, worn under the arm, so
+// say so when one is picked (Nick, 5 Nov 2026).
+function bespokeSizeNote() {
+  var el = document.getElementById('size-note-white');
+  if (!el) return;
+  var cm = parseInt(String((window.S && S.padSize) || ''), 10);
+  var armband = typeof bespokeBaseType === 'function' && bespokeBaseType() === 'armbands';
+  el.style.display = (armband && (cm === 32 || cm === 36)) ? '' : 'none';
 }
 
 // Build the size buttons from the per-product SIZES list (shin-pad fallback).
@@ -2229,6 +2244,7 @@ function renderSizes() {
     btn.addEventListener('click', function(){ selectSize(label); });
     wrap.appendChild(btn);
   });
+  bespokeSizeNote();
 }
 function scrollDesigns(dir) {
   var el = document.getElementById('design-scroll');
