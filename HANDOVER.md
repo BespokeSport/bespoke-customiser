@@ -1569,6 +1569,17 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.6 — blog posts read properly (7 Nov).** All nine posts are Elementor-built, so two site-wide rules in
+  `bespoke-brand-base.css` reached into them: the hero rule made any H1 in an Elementor section 72–140px Anton caps
+  (shin pad size guide, youth kit checklist), and the "eyebrow" rule (`.elementor-widget-text-editor p:first-child`)
+  put the first paragraph of every text block in caps with wide spacing. Astra also capitalised every heading.
+  `bespoke-blog-page.css` §4g2 now sets, inside `body.bespoke-blog-styled.single-post .entry-content` only: H1 34px
+  (28px under 768px) Inter, H2–H6 Inter without caps (H4–H6 19px), text-editor paragraphs without caps or spacing.
+  The Locker Room's intro (a paragraph typed into an H3 heading widget) reads as an 18px muted paragraph. Measured
+  on all nine posts before and after (previewed in the pane). Left for Nick: the two in-article H1s should be H2
+  (one H1 per page), the orange size-table header (#ff6600, inline) and orange button, and the Small column of the
+  shin pad size table reads ">12" / ">140CM" (more than). Site-wide: the header search widget sticks out ~10px on
+  phones and ~26px at desktop width, so the page can scroll sideways.
 - **1.5.5 — 32cm / 36cm armband note (5 Nov).** Under the size buttons, every armband-base product (captains,
   double-sided, referee, remembrance …) shows `#size-note-white` when 32cm or 36cm is picked: "On 32cm and 36cm
   bands, the design fades into white at each end. This white part sits under the arm, so it isn't seen when worn."
