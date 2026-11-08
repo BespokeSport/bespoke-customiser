@@ -523,6 +523,28 @@ body.woocommerce-checkout .woocommerce-checkout-review-order-table .order-total 
   .bcp-header-cart { width: 36px; height: 36px; margin: 0 10px; }
   .bcp-header-cart svg { width: 20px; height: 20px; }
 }
+/* The header's right-hand column is set narrow in Elementor (about 45px on
+   phones and tablets), too small for the basket plus the search icon, so the
+   search icon poked past the screen edge and pages scrolled sideways (~10px on
+   phones, ~25px at tablet width). That column now takes the width its icons
+   need, and the menu column gives up the space. */
+header.elementor-location-header .elementor-container:has(> .elementor-column > .bcp-header-cart) {
+  flex-wrap: nowrap !important;
+}
+header.elementor-location-header .elementor-column:has(> .bcp-header-cart) {
+  flex: 0 0 auto !important;
+  width: auto !important;
+}
+header.elementor-location-header .elementor-column:has(> .bcp-header-cart) > .elementor-widget-wrap {
+  flex: 0 0 auto;
+  width: auto !important;
+}
+header.elementor-location-header .elementor-container:has(> .elementor-column > .bcp-header-cart) > .elementor-column:has(.elementor-widget-nav-menu) {
+  flex: 1 1 0% !important;
+  width: auto !important;
+  min-width: 0;
+}
+.bcp-header-cart { flex-shrink: 0; }
 
 
 /* ==========================================================================

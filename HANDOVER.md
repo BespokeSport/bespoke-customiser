@@ -1569,6 +1569,17 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.7 — header search icon stays on screen (8 Nov).** The Elementor header (template 7682, section 643ba606)
+  has three columns; the right one (6e95c8c3) is set to about 4.6% on tablet and phone (~45px), but holds our
+  injected basket button (40px + margins) and the search toggle (40px). The icons overflowed it, so the search
+  icon poked past the screen edge: pages scrolled sideways ~12px on phones and ~25px at 1009px wide, and at
+  1440px it sat 36px outside the content edge. `bespoke-master.css` now lets the column holding
+  `.bcp-header-cart` take its icons' width (`:has()`), the menu column (`.elementor-widget-nav-menu`) takes the
+  rest, and the basket button no longer shrinks to 22px. Measured on the homepage, a blog post and the shin pad
+  page at 375, 1009, 1040, 1280 and 1440px (previewed in the pane): no sideways scroll, logo unchanged, the menu
+  moves ~50px left on desktop. Same day Nick asked for the two in-article H1s to become H2, "Young Baller" with a
+  capital, and the shin pad size table's Small column to read "Up to" (it said ">12" etc.). Those are post edits
+  in Elementor, not plugin changes.
 - **1.5.6 — blog posts read properly (7 Nov).** All nine posts are Elementor-built, so two site-wide rules in
   `bespoke-brand-base.css` reached into them: the hero rule made any H1 in an Elementor section 72–140px Anton caps
   (shin pad size guide, youth kit checklist), and the "eyebrow" rule (`.elementor-widget-text-editor p:first-child`)
