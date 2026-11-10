@@ -1569,6 +1569,16 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.11 — blog post featured image under the title, 3:2 (10 Nov).** Nick: the four new blog posts "look very
+  strange with big block imagery at the top". Astra prints the featured image as `.post-thumb-img-content` FIRST in
+  `.entry-header`, above the title, at its "large" size and pushed left (a 576x1024 portrait block on boxing and
+  running tags). bespoke-blog-page.css §4b only styled `.post-thumbnail`, which Astra never prints. New §4b2: the
+  header is a flex column, title then meta (now centred) then the image, max 900px wide (title width), cropped 3:2
+  from the centre, 14px radius. customiser-blog.php 1b sets `sizes` on the post's own featured image only
+  (begin/end_fetch_post_thumbnail_html) so the browser fetches a file big enough for 900px. Prototyped on live in
+  Chrome (1707px) and the pane (375px: image 331x220, no sideways scroll). Older Elementor posts mostly have the
+  featured image switched off in Astra; 5305 shows one and gets the same treatment. Christmas (7759) uses a square
+  advert card, so the crop cuts its top text: suggested Nick picks a photo or a landscape version.
 - **1.5.10 — photo strip loads its own photos, at tile size (10 Nov).** Smush lazy load (lazysizes) rewrites the
   strip images to a blank placeholder + data-src/data-srcset and sizes to "auto, (max-width: 900px) 220px, 320px".
   Two problems on live: (1) lazysizes judges visibility late inside the sliding, clipped strip, so a tile could show

@@ -415,6 +415,45 @@ body.single-post figure figcaption {
   text-align: center !important;
 }
 
+/* --- 4b2. Astra's own post header (what single posts actually print) -----
+   The rules above were written for .post-thumbnail, but Astra prints the
+   featured image as .post-thumb-img-content FIRST in .entry-header, above
+   the title, at its own size and pushed left, so a square or portrait photo
+   became a huge block at the top of the post. Put it under the title and the
+   meta line instead, as wide as the title, cropped to 3:2 with rounded
+   corners (the crop is from the centre, so text near a photo's edges can be
+   cut). Centre the meta line to match the centred title. Posts without a
+   featured image just get the centred meta line. */
+body.single-post article .entry-header {
+  display: flex !important;
+  flex-direction: column !important;
+}
+body.single-post article .entry-header .entry-title { order: 1; }
+body.single-post article .entry-header .entry-meta {
+  order: 2;
+  width: 100% !important;
+  max-width: 900px !important;
+  margin: 16px auto 0 !important;
+  text-align: center !important;
+}
+body.single-post article .entry-header .post-thumb-img-content {
+  order: 3;
+  width: 100% !important;
+  max-width: 900px !important;
+  margin: 40px auto 0 !important;
+  padding: 0 !important;
+}
+body.single-post article .entry-header .post-thumb-img-content img {
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: auto !important;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 14px !important;
+}
+
 /* --- 4c. THE READING COLUMN --------------------------------------------- */
 body.single-post .entry-content,
 body.single-post .ast-single-post .entry-content {

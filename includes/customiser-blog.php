@@ -57,6 +57,31 @@ function bespoke_blog_enqueue_styles() {
 }
 
 /* -------------------------------------------------------------------------
+ * 1b. Single post featured image: ask the browser for a big enough file.
+ *
+ * bespoke-blog-page.css §4b2 shows the post's featured image under the
+ * title, up to 900px wide and cropped to 3:2. WordPress's own `sizes` for
+ * it is the "large" width (576px for a portrait phone photo), so the
+ * browser fetched a file too small for that space and it looked soft.
+ * Only the post's own featured image changes; every other image keeps
+ * WordPress's sizes. Keep the numbers in step with §4b2.
+ * --------------------------------------------------------------------- */
+add_action( 'begin_fetch_post_thumbnail_html', 'bespoke_blog_thumb_sizes_start' );
+add_action( 'end_fetch_post_thumbnail_html', 'bespoke_blog_thumb_sizes_stop' );
+function bespoke_blog_thumb_sizes_start( $post_id ) {
+	if ( is_singular( 'post' ) && (int) $post_id === (int) get_queried_object_id() ) {
+		add_filter( 'wp_get_attachment_image_attributes', 'bespoke_blog_thumb_sizes_attr', 20 );
+	}
+}
+function bespoke_blog_thumb_sizes_stop() {
+	remove_filter( 'wp_get_attachment_image_attributes', 'bespoke_blog_thumb_sizes_attr', 20 );
+}
+function bespoke_blog_thumb_sizes_attr( $attr ) {
+	$attr['sizes'] = '(max-width: 948px) calc(100vw - 48px), 900px';
+	return $attr;
+}
+
+/* -------------------------------------------------------------------------
  * 2. Body class — stable specificity hook.
  * --------------------------------------------------------------------- */
 add_filter( 'body_class', 'bespoke_blog_body_class' );
