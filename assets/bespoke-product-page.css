@@ -1028,11 +1028,16 @@ body.single-product .bs-photos {
   --bs-photo: 320px;
   --bs-photo-gap: 16px;
   position: relative !important;
-  width: 100vw !important;
-  margin: 32px calc(-50vw + 50%) 0 !important;
+  margin: 32px 0 0 !important;
   padding: 0 0 32px !important;
 }
+/* Only the moving row runs the full width of the screen; the buttons stay in
+   the content column so they line up with its right edge even when the
+   browser shows a scrollbar (100vw includes the scrollbar, the column doesn't). */
 body.single-product .bs-photos__viewport {
+  width: 100vw !important;
+  max-width: none !important;
+  margin: 0 0 0 calc(50% - 50vw) !important;
   overflow-x: auto !important;
   overflow-y: hidden !important;
   scrollbar-width: none !important;
@@ -1091,9 +1096,8 @@ body.single-product .bs-photos.is-live .bs-photos__controls {
   display: flex !important;
   justify-content: flex-end !important;
   gap: 8px !important;
-  max-width: 1440px !important;
-  margin: 16px auto 0 !important;
-  padding: 0 56px !important;
+  margin: 16px 0 0 !important;
+  padding: 0 !important;
 }
 body.single-product .bs-photos__btn {
   display: inline-flex !important;
@@ -1134,8 +1138,7 @@ body.single-product .bs-photos.is-paused .bs-photos__icon-play { display: block 
     margin-top: 24px !important;
     padding-bottom: 24px !important;
   }
-  body.single-product .bs-photos__track,
-  body.single-product .bs-photos.is-live .bs-photos__controls { padding: 0 20px !important; }
+  body.single-product .bs-photos__track { padding: 0 20px !important; }
   body.single-product .bs-photos.is-live .bs-photos__track { padding: 0 !important; }
   body.single-product .bs-photos.is-live .bs-photos__controls { margin-top: 12px !important; }
 }

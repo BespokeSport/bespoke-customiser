@@ -1569,6 +1569,12 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.9 — photo strip buttons line up with the content edge (10 Nov).** Checked 1.5.8 on the live boot stickers
+  page after install: on a computer with a normal scrollbar the prev/pause/next buttons sat ~7px right of the
+  content edge, because the whole `.bs-photos` section was 100vw wide (100vw includes the scrollbar). Now only
+  `.bs-photos__viewport` runs full width (`margin-left: calc(50% - 50vw)`); the section and its buttons stay in the
+  `.bs-shell` content column. Measured on live by injection: buttons end at the content edge (1368.67 at 1440,
+  355.33 at 375), arrows still land a photo on 56px, no sideways scroll.
 - **1.5.8 — moving photo strip under the customiser (10 Nov).** Nick asked for photos on the boot stickers page,
   "directly under the customiser on a moving carousel". New `[bespoke_photos]` shortcode (customiser-product-page.php),
   printed by templates/single-product-bespoke.php between the customiser and the green ticker. It shows the
