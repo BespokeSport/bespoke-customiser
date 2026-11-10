@@ -1016,6 +1016,131 @@ body.single-product .bs-sidebar__row .v {
 }
 
 
+/* --------------------------------------------------------------------------
+   16. PHOTO STRIP  ([bespoke_photos], directly under the customiser)
+   The product's gallery photos as square tiles running the full width of
+   the screen, drifting left like the green ticker below them. The script
+   (customiser-product-page.php) moves the track and adds .is-live; without
+   it the strip is a plain row that scrolls sideways. Tiles are 320px, 220px
+   on phones; keep the image `sizes` in the shortcode in step with these.
+   -------------------------------------------------------------------------- */
+body.single-product .bs-photos {
+  --bs-photo: 320px;
+  --bs-photo-gap: 16px;
+  position: relative !important;
+  width: 100vw !important;
+  margin: 32px calc(-50vw + 50%) 0 !important;
+  padding: 0 0 32px !important;
+}
+body.single-product .bs-photos__viewport {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  scrollbar-width: none !important;
+}
+body.single-product .bs-photos__viewport::-webkit-scrollbar { display: none !important; }
+body.single-product .bs-photos__track {
+  display: flex !important;
+  gap: var(--bs-photo-gap) !important;
+  width: max-content !important;
+  list-style: none !important;
+  margin: 0 !important;
+  padding: 0 56px !important;
+}
+body.single-product .bs-photos__item {
+  flex: 0 0 var(--bs-photo) !important;
+  width: var(--bs-photo) !important;
+  aspect-ratio: 1 / 1 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+  border-radius: 8px !important;
+  overflow: hidden !important;
+  background: var(--bs-panel) !important;
+}
+body.single-product .bs-photos__item::before,
+body.single-product .bs-photos__item::marker { content: none !important; display: none !important; }
+body.single-product .bs-photos__img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  object-fit: cover !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  -webkit-user-drag: none !important;
+  user-select: none !important;
+  pointer-events: none !important;
+}
+
+/* Moving: the script slides the track, so the viewport clips instead of
+   scrolling. pan-y leaves up-and-down swipes to the page. */
+body.single-product .bs-photos.is-live .bs-photos__viewport {
+  overflow: hidden !important;
+  touch-action: pan-y !important;
+  cursor: grab !important;
+}
+body.single-product .bs-photos.is-dragging .bs-photos__viewport { cursor: grabbing !important; }
+body.single-product .bs-photos.is-live .bs-photos__track {
+  padding: 0 !important;
+  will-change: transform;
+}
+
+/* Previous / pause / next, right-aligned under the strip at the content edge */
+body.single-product .bs-photos__controls { display: none !important; }
+body.single-product .bs-photos.is-live .bs-photos__controls {
+  display: flex !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  max-width: 1440px !important;
+  margin: 16px auto 0 !important;
+  padding: 0 56px !important;
+}
+body.single-product .bs-photos__btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 40px !important;
+  height: 40px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 1px solid var(--bs-line) !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  line-height: 1 !important;
+  transition: border-color .15s ease, color .15s ease, background-color .15s ease !important;
+}
+body.single-product .bs-photos__btn:hover {
+  border-color: var(--bs-mint) !important;
+  color: var(--bs-mint) !important;
+  background: transparent !important;
+}
+body.single-product .bs-photos__btn:focus-visible {
+  outline: 2px solid var(--bs-mint) !important;
+  outline-offset: 2px !important;
+}
+body.single-product .bs-photos__btn svg { display: block !important; }
+body.single-product .bs-photos__icon-play,
+body.single-product .bs-photos.is-paused .bs-photos__icon-pause { display: none !important; }
+body.single-product .bs-photos.is-paused .bs-photos__icon-play { display: block !important; }
+
+@media (max-width: 900px) {
+  body.single-product .bs-photos {
+    --bs-photo: 220px;
+    --bs-photo-gap: 12px;
+    margin-top: 24px !important;
+    padding-bottom: 24px !important;
+  }
+  body.single-product .bs-photos__track,
+  body.single-product .bs-photos.is-live .bs-photos__controls { padding: 0 20px !important; }
+  body.single-product .bs-photos.is-live .bs-photos__track { padding: 0 !important; }
+  body.single-product .bs-photos.is-live .bs-photos__controls { margin-top: 12px !important; }
+}
+
+
 /* ==========================================================================
    END · Bespoke Sport product styling
    ========================================================================== */

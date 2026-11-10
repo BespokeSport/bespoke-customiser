@@ -1569,6 +1569,20 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.8 — moving photo strip under the customiser (10 Nov).** Nick asked for photos on the boot stickers page,
+  "directly under the customiser on a moving carousel". New `[bespoke_photos]` shortcode (customiser-product-page.php),
+  printed by templates/single-product-bespoke.php between the customiser and the green ticker. It shows the
+  product's WooCommerce **Product gallery** photos in their gallery order; customiser pages hide WooCommerce's own
+  gallery, so this is the only place they show. No gallery photos = nothing printed (no other product had any on
+  10 Nov). The main product image is not repeated. Square tiles, 320px (220px under 900px), full screen width,
+  drifting left at 28px/s; stops on mouse hover, keyboard focus, 3s after a drag/swipe or arrow press, and for good
+  with the pause button; drag/swipe either way (touch-action pan-y keeps page scrolling); prev/next step one photo
+  lined up with the content edge. Reduced-motion devices start paused. The script copies the printed set until it
+  covers the screen (copies aria-hidden, alt=""), so a product with only 2 photos still has no gap. Inline script
+  (printed once, no jQuery), CSS in bespoke-product-page.css §16. Boot stickers (7648) got 8 photos (media
+  7790-7797, alt text set). Prototyped by injecting into the live page in the pane at 687px and 1440px: tiles,
+  alignment, copies, arrows, pause and a mouse drag measured. `.bs-photos__track` is on the TranslatePress
+  dynamic-translation skip list (customiser-i18n.php): the copies have no text and the track moves every frame.
 - **1.5.7 — header search icon stays on screen (8 Nov).** The Elementor header (template 7682, section 643ba606)
   has three columns; the right one (6e95c8c3) is set to about 4.6% on tablet and phone (~45px), but holds our
   injected basket button (40px + margins) and the search toggle (40px). The icons overflowed it, so the search

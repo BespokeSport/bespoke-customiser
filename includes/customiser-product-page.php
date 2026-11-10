@@ -138,6 +138,11 @@ function bespoke_pdp_render_panel() {
                 <strong>What this tab does:</strong> these fields populate the redesigned product page (above the customiser).
                 Drop the matching shortcodes into your Elementor template — they pull from these fields automatically.
             </p>
+            <p style="padding:8px 12px;margin:8px 0 0;">
+                <strong>Photo strip:</strong> the moving row of photos under the customiser shows this product's
+                <em>Product gallery</em> photos (the box under "Product image" in the right-hand column), in the order set there.
+                Give each photo alt text in the Media Library. No gallery photos = no strip.
+            </p>
         </div>
 
         <!-- ── Simple text fields ─────────────────────────────────────────── -->
@@ -617,3 +622,265 @@ add_shortcode( 'bespoke_at_a_glance', function( $atts ) {
     <?php
     return ob_get_clean();
 } );
+
+/* --------- [bespoke_photos] ----------------------------------------------
+ * The moving photo strip directly under the customiser (Nick, 10 Nov 2026,
+ * boot stickers first). It shows the product's "Product gallery" photos:
+ * the WooCommerce box under the main product image, in the order set there,
+ * so any product gets a strip by adding photos to that box. Customiser
+ * pages hide WooCommerce's own gallery (the customiser takes its place), so
+ * this is the only place those photos show on the page. The main product
+ * image stays the picture for the shop, Google and social links and is not
+ * repeated here. A product with no gallery photos prints nothing.
+ *
+ * The strip drifts slowly left on its own, like the green ticker. It stops
+ * while a mouse is over it, while a button has keyboard focus, and for a
+ * few seconds after a drag or a swipe. It can be dragged either way, the
+ * arrows step one photo at a time, and the pause button stops it for good.
+ * People whose device asks for less motion get a still strip they can drag
+ * or step through. Without JavaScript it is a row that scrolls sideways.
+ *
+ * Only the first set of photos is printed. The script copies the set until
+ * the strip is wider than the screen, so it never shows a gap; the copies
+ * are hidden from screen readers and have empty alt text, so each photo is
+ * read out once.
+ */
+add_shortcode( 'bespoke_photos', function( $atts ) {
+    $atts    = shortcode_atts( [ 'product_id' => '' ], $atts );
+    $pid     = bespoke_pdp_get_product_id( $atts );
+    $product = $pid ? wc_get_product( $pid ) : null;
+    if ( ! $product ) return '';
+
+    $ids = array_values( array_filter(
+        array_map( 'intval', (array) $product->get_gallery_image_ids() ),
+        'wp_attachment_is_image'
+    ) );
+    if ( ! $ids ) return '';
+
+    $name = $product->get_name();
+    // Inline icons, so the buttons need no icon font.
+    $svg = function( $path ) {
+        return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="' . $path . '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    };
+
+    ob_start();
+    ?>
+    <section class="bs-photos" data-bs-photos aria-label="<?php echo esc_attr( 'Photos of ' . $name ); ?>">
+        <div class="bs-photos__viewport">
+            <ul class="bs-photos__track">
+                <?php foreach ( $ids as $id ) :
+                    $alt = trim( (string) get_post_meta( $id, '_wp_attachment_image_alt', true ) );
+                    ?>
+                    <li class="bs-photos__item"><?php
+                        echo wp_get_attachment_image( $id, 'woocommerce_single', false, [
+                            'class'     => 'bs-photos__img',
+                            'alt'       => $alt !== '' ? $alt : $name,
+                            'loading'   => 'lazy',
+                            'decoding'  => 'async',
+                            // Tiles are 320px wide (220px on phones), see bespoke-product-page.css §16.
+                            'sizes'     => '(max-width: 900px) 220px, 320px',
+                            'draggable' => 'false',
+                        ] );
+                    ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+        <div class="bs-photos__controls">
+            <button type="button" class="bs-photos__btn" data-bs-photos-step="-1" aria-label="Previous photo"><?php echo $svg( 'M15 5l-7 7 7 7' ); ?></button>
+            <button type="button" class="bs-photos__btn" data-bs-photos-pause aria-label="Pause the photos"><span class="bs-photos__icon-pause"><?php echo $svg( 'M9 6v12M15 6v12' ); ?></span><span class="bs-photos__icon-play"><?php echo $svg( 'M8 5.5v13l10-6.5z' ); ?></span></button>
+            <button type="button" class="bs-photos__btn" data-bs-photos-step="1" aria-label="Next photo"><?php echo $svg( 'M9 5l7 7-7 7' ); ?></button>
+        </div>
+    </section>
+    <?php
+    static $script_done = false;
+    if ( ! $script_done ) {
+        $script_done = true;
+        bespoke_pdp_photos_script();
+    }
+    return ob_get_clean();
+} );
+
+/**
+ * The strip's script, printed once after the first strip. No jQuery.
+ */
+function bespoke_pdp_photos_script() {
+    ?>
+    <script>
+    (function () {
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var SPEED = 28; // pixels a second, a slow drift
+
+        function setUp(root) {
+            if (root.bsPhotos) return;
+            root.bsPhotos = true;
+            var vp = root.querySelector('.bs-photos__viewport');
+            var track = root.querySelector('.bs-photos__track');
+            var originals = Array.prototype.slice.call(track.children);
+            if (!vp || !originals.length) return;
+            root.classList.add('is-live');
+
+            var setW = 0, step = 0, pos = 0, edge = 0, started = false;
+            var userPaused = reduce, hover = false, focused = false, holdUntil = 0, onScreen = true;
+            var drag = null, glide = null, last = 0;
+            var pauseBtn = root.querySelector('[data-bs-photos-pause]');
+
+            function wrap(p) { return setW ? ((p % setW) + setW) % setW : 0; }
+            function render() { track.style.transform = 'translate3d(' + (-pos).toFixed(2) + 'px,0,0)'; }
+
+            // Measure one set, then copy it until the window can never run out.
+            function layout() {
+                Array.prototype.slice.call(track.querySelectorAll('[data-bs-copy]')).forEach(function (n) { n.remove(); });
+                var gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+                var first = originals[0], lastItem = originals[originals.length - 1];
+                var ratio = setW ? pos / setW : 0;
+                setW = lastItem.offsetLeft + lastItem.offsetWidth + gap - first.offsetLeft;
+                step = first.offsetWidth + gap;
+                if (!setW) return;
+                var copies = 1 + Math.ceil(vp.clientWidth / setW);
+                for (var c = 0; c < copies; c++) {
+                    originals.forEach(function (li) {
+                        var k = li.cloneNode(true);
+                        k.setAttribute('data-bs-copy', '');
+                        k.setAttribute('aria-hidden', 'true');
+                        var im = k.querySelector('img');
+                        if (im) im.setAttribute('alt', '');
+                        track.appendChild(k);
+                    });
+                }
+                // Where the page's content starts, measured from the strip's left
+                // edge (the strip runs the full width of the screen).
+                var shell = root.closest('.bs-shell');
+                edge = shell ? Math.max(0, shell.getBoundingClientRect().left + (parseFloat(getComputedStyle(shell).paddingLeft) || 0) - vp.getBoundingClientRect().left) : 0;
+                if (!started) {
+                    // Line the first photo up with the content edge, with the
+                    // last photos of the set already waiting to its left.
+                    pos = wrap(-edge);
+                    started = true;
+                } else {
+                    pos = wrap(ratio * setW);
+                }
+                render();
+            }
+
+            function moving() {
+                return !userPaused && !hover && !focused && !drag && onScreen && Date.now() > holdUntil && !document.hidden;
+            }
+
+            function frame(t) {
+                requestAnimationFrame(frame);
+                // Capped so a long gap between frames (a busy phone, a tab
+                // switch) can't make the strip jump.
+                var dt = last ? Math.min(t - last, 250) : 0;
+                last = t;
+                if (glide) {
+                    var k = Math.min(1, (t - glide.t0) / glide.dur);
+                    var e = 1 - Math.pow(1 - k, 3);
+                    pos = wrap(glide.from + (glide.to - glide.from) * e);
+                    if (k >= 1) glide = null;
+                    render();
+                    return;
+                }
+                if (moving()) {
+                    pos = wrap(pos + SPEED * dt / 1000);
+                    render();
+                }
+            }
+
+            // Drag and swipe. touch-action: pan-y (CSS) leaves up-and-down to
+            // the page, so a sideways swipe moves the strip and a scroll still
+            // scrolls. A drag only starts after 5px, so a tap stays a tap.
+            vp.addEventListener('pointerdown', function (e) {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                glide = null;
+                drag = { id: e.pointerId, x: e.clientX, from: pos, moved: false };
+            });
+            vp.addEventListener('pointermove', function (e) {
+                if (!drag || e.pointerId !== drag.id) return;
+                if (e.pointerType === 'mouse' && !e.buttons) { endDrag(); return; }
+                var dx = e.clientX - drag.x;
+                if (!drag.moved) {
+                    if (Math.abs(dx) < 5) return;
+                    drag.moved = true;
+                    root.classList.add('is-dragging');
+                    try { vp.setPointerCapture(e.pointerId); } catch (err) {}
+                }
+                pos = wrap(drag.from - dx);
+                render();
+            });
+            function endDrag() {
+                if (!drag) return;
+                drag = null;
+                holdUntil = Date.now() + 3000;
+                root.classList.remove('is-dragging');
+            }
+            // Ends on the window, not the strip: a press that never moved 5px
+            // has no pointer capture, and letting go outside the strip must
+            // still end it, or the strip would stay stopped.
+            window.addEventListener('pointerup', function (e) { if (drag && e.pointerId === drag.id) endDrag(); });
+            window.addEventListener('pointercancel', function (e) { if (drag && e.pointerId === drag.id) endDrag(); });
+            window.addEventListener('blur', endDrag);
+            vp.addEventListener('lostpointercapture', endDrag);
+
+            root.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') hover = true; });
+            root.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hover = false; });
+            // Keyboard focus only: a click or a tap on a button also focuses it,
+            // and that would leave the strip stopped until the next click.
+            root.addEventListener('focusin', function (e) {
+                try { focused = e.target.matches(':focus-visible'); } catch (err) { focused = false; }
+            });
+            root.addEventListener('focusout', function (e) { if (!root.contains(e.relatedTarget)) focused = false; });
+
+            Array.prototype.forEach.call(root.querySelectorAll('[data-bs-photos-step]'), function (b) {
+                b.addEventListener('click', function () {
+                    var dir = parseFloat(b.getAttribute('data-bs-photos-step')) || 1;
+                    var from = glide ? glide.to : pos;
+                    // Move to the next whole photo that way, lined up with the
+                    // content edge.
+                    var base = (from + edge) / step;
+                    var to = (dir > 0 ? Math.floor(base + 0.001) + 1 : Math.ceil(base - 0.001) - 1) * step - edge;
+                    glide = { from: from, to: to, t0: performance.now(), dur: 450 };
+                    holdUntil = Date.now() + 3000;
+                });
+            });
+
+            function showPause() {
+                root.classList.toggle('is-paused', userPaused);
+                if (pauseBtn) pauseBtn.setAttribute('aria-label', userPaused ? 'Play the photos' : 'Pause the photos');
+            }
+            if (pauseBtn) pauseBtn.addEventListener('click', function () { userPaused = !userPaused; showPause(); });
+            showPause();
+
+            // Load every photo once the strip is near the screen: copies sit
+            // outside the clipped strip and would otherwise load late and blank.
+            if ('IntersectionObserver' in window) {
+                var loaded = false;
+                new IntersectionObserver(function (entries) {
+                    entries.forEach(function (en) {
+                        onScreen = en.isIntersecting;
+                    });
+                    if (onScreen && !loaded) {
+                        loaded = true;
+                        Array.prototype.forEach.call(track.querySelectorAll('img'), function (im) { im.loading = 'eager'; });
+                    }
+                }, { rootMargin: '400px 0px' }).observe(root);
+            }
+
+            var resizeTimer = 0;
+            window.addEventListener('resize', function () {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(layout, 150);
+            });
+
+            layout();
+            requestAnimationFrame(frame);
+        }
+
+        function init() {
+            Array.prototype.forEach.call(document.querySelectorAll('[data-bs-photos]'), setUp);
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+        else init();
+    })();
+    </script>
+    <?php
+}

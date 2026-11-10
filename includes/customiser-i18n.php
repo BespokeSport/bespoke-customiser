@@ -518,6 +518,11 @@ function bespoke_customiser_skip_dynamic_translation( $selectors ) {
 			'#sum-badge',
 			'.font-preview',
 			'.font-name',
+			// The product page photo strip (1.5.8). Its script copies the
+			// photos and moves the row every frame; the copies have no text
+			// (alt=""), and the real photos' alt text is translated with the
+			// page, so there is nothing here for the live translator to do.
+			'.bs-photos__track',
 		]
 	);
 }

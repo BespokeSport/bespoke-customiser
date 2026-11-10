@@ -85,12 +85,15 @@ if ( ! $product ) {
             <?php echo do_shortcode( '[bespoke_customiser]' ); ?>
         </section>
 
+        <?php /* ── Moving photo strip: the product's gallery photos (prints nothing without any) ── */ ?>
+        <?php echo do_shortcode( '[bespoke_photos]' ); ?>
+
         <?php
         /* ── Ticker / marquee ──
            The site-wide marquee is normally injected by a JS snippet that
            attaches to an Elementor section. This template bypasses Elementor,
-           so we render the marquee inline here (directly under the
-           customiser). The snippet bails when it sees an existing
+           so we render the marquee inline here (under the customiser and
+           the photo strip). The snippet bails when it sees an existing
            #bespoke-marquee, so there's no duplicate on this page. */
         $ticker_items = [
             'NO MINIMUM ORDER', 'UK MADE', '5 DAY DISPATCH',
