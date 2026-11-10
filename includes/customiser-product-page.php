@@ -673,7 +673,9 @@ add_shortcode( 'bespoke_photos', function( $atts ) {
                     ?>
                     <li class="bs-photos__item"><?php
                         echo wp_get_attachment_image( $id, 'woocommerce_single', false, [
-                            'class'     => 'bs-photos__img',
+                            // no-lazyload / skip-lazy: lazy-load plugins (Smush here)
+                            // leave these alone; the strip script loads them itself.
+                            'class'     => 'bs-photos__img no-lazyload skip-lazy',
                             'alt'       => $alt !== '' ? $alt : $name,
                             'loading'   => 'lazy',
                             'decoding'  => 'async',
@@ -854,6 +856,28 @@ function bespoke_pdp_photos_script() {
 
             // Load every photo once the strip is near the screen: copies sit
             // outside the clipped strip and would otherwise load late and blank.
+            // Smush's lazy load (lazysizes) also swaps each photo for a blank
+            // placeholder until it judges the photo on screen, which it does late
+            // inside the sliding strip, so a photo could show blank for a moment
+            // after an arrow press. Load those ones now too.
+            // Smush also rewrites sizes to "auto, ...", which only works on lazy
+            // images, so an eager one fell back to the full 1500px original.
+            // Keep the tile sizes in step with bespoke-product-page.css §16.
+            var SIZES = '(max-width: 900px) 220px, 320px';
+            function loadAll() {
+                Array.prototype.forEach.call(track.querySelectorAll('img'), function (im) {
+                    im.loading = 'eager';
+                    im.setAttribute('sizes', SIZES);
+                    var set = im.getAttribute('data-srcset'), src = im.getAttribute('data-src');
+                    if (!set && !src) return;
+                    if (set) { im.setAttribute('srcset', set); im.removeAttribute('data-srcset'); }
+                    if (src) { im.setAttribute('src', src); im.removeAttribute('data-src'); }
+                    im.removeAttribute('data-sizes');
+                    // Done by hand, so lazysizes leaves it alone from now on.
+                    im.classList.remove('lazyload');
+                    im.classList.add('lazyloaded');
+                });
+            }
             if ('IntersectionObserver' in window) {
                 var loaded = false;
                 new IntersectionObserver(function (entries) {
@@ -862,9 +886,11 @@ function bespoke_pdp_photos_script() {
                     });
                     if (onScreen && !loaded) {
                         loaded = true;
-                        Array.prototype.forEach.call(track.querySelectorAll('img'), function (im) { im.loading = 'eager'; });
+                        loadAll();
                     }
                 }, { rootMargin: '400px 0px' }).observe(root);
+            } else {
+                loadAll();
             }
 
             var resizeTimer = 0;

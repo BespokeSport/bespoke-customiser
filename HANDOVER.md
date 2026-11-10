@@ -1569,6 +1569,15 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.10 — photo strip loads its own photos, at tile size (10 Nov).** Smush lazy load (lazysizes) rewrites the
+  strip images to a blank placeholder + data-src/data-srcset and sizes to "auto, (max-width: 900px) 220px, 320px".
+  Two problems on live: (1) lazysizes judges visibility late inside the sliding, clipped strip, so a tile could show
+  blank for a moment after fast arrow presses; (2) our script set loading=eager, and "auto" sizes only work on lazy
+  images, so browsers fell back to 100vw and downloaded the 1500px originals (~1 MB each). Now the images carry
+  `no-lazyload skip-lazy` (lazy-load plugins skip them), and when the strip comes within 400px of the screen the
+  script sets sizes explicitly and copies any data-src/data-srcset itself, then marks them lazyloaded so lazysizes
+  leaves them alone. Tested by injection on live shin pads: all 30 tiles loaded before the strip was on screen, and
+  uncached photos came down as the 600x600 copies. Photo strips now on 7 products (see the BEspoke memory).
 - **1.5.9 — photo strip buttons line up with the content edge (10 Nov).** Checked 1.5.8 on the live boot stickers
   page after install: on a computer with a normal scrollbar the prev/pause/next buttons sat ~7px right of the
   content edge, because the whole `.bs-photos` section was 100vw wide (100vw includes the scrollbar). Now only
