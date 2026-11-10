@@ -1575,6 +1575,9 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   `.bs-photos__viewport` runs full width (`margin-left: calc(50% - 50vw)`); the section and its buttons stay in the
   `.bs-shell` content column. Measured on live by injection: buttons end at the content edge (1368.67 at 1440,
   355.33 at 375), arrows still land a photo on 56px, no sideways scroll.
+  Also: the pause button used to get its name from an aria-label the script swapped to English "Play the photos" /
+  "Pause the photos", so translated pages went back to English after one press. Its name is now two hidden
+  `.bs-photos__sr` texts inside the pause and play icon spans (CSS shows one), which TranslatePress translates.
 - **1.5.8 — moving photo strip under the customiser (10 Nov).** Nick asked for photos on the boot stickers page,
   "directly under the customiser on a moving carousel". New `[bespoke_photos]` shortcode (customiser-product-page.php),
   printed by templates/single-product-bespoke.php between the customiser and the green ticker. It shows the

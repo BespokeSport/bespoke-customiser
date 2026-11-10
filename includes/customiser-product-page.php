@@ -687,7 +687,9 @@ add_shortcode( 'bespoke_photos', function( $atts ) {
         </div>
         <div class="bs-photos__controls">
             <button type="button" class="bs-photos__btn" data-bs-photos-step="-1" aria-label="Previous photo"><?php echo $svg( 'M15 5l-7 7 7 7' ); ?></button>
-            <button type="button" class="bs-photos__btn" data-bs-photos-pause aria-label="Pause the photos"><span class="bs-photos__icon-pause"><?php echo $svg( 'M9 6v12M15 6v12' ); ?></span><span class="bs-photos__icon-play"><?php echo $svg( 'M8 5.5v13l10-6.5z' ); ?></span></button>
+            <?php /* The button's name is hidden text, not an aria-label the script swaps,
+                     so TranslatePress translates both the pause and the play wording. */ ?>
+            <button type="button" class="bs-photos__btn" data-bs-photos-pause><span class="bs-photos__icon-pause"><?php echo $svg( 'M9 6v12M15 6v12' ); ?><span class="bs-photos__sr">Pause the photos</span></span><span class="bs-photos__icon-play"><?php echo $svg( 'M8 5.5v13l10-6.5z' ); ?><span class="bs-photos__sr">Play the photos</span></span></button>
             <button type="button" class="bs-photos__btn" data-bs-photos-step="1" aria-label="Next photo"><?php echo $svg( 'M9 5l7 7-7 7' ); ?></button>
         </div>
     </section>
@@ -844,8 +846,8 @@ function bespoke_pdp_photos_script() {
             });
 
             function showPause() {
+                // The CSS shows the pause or the play icon, and its hidden wording.
                 root.classList.toggle('is-paused', userPaused);
-                if (pauseBtn) pauseBtn.setAttribute('aria-label', userPaused ? 'Play the photos' : 'Pause the photos');
             }
             if (pauseBtn) pauseBtn.addEventListener('click', function () { userPaused = !userPaused; showPause(); });
             showPause();
