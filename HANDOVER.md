@@ -1569,6 +1569,15 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.12 — armbands open on 8cm (11 Nov).** Nick asked for 8cm bands to be selected when a customer first lands.
+  BG_VARIANT_LABELS.armbands gets `startAlt: true`; initBgVariantToggle() sets S.useBgAlt = true for it unless the
+  page was reopened from the basket (bespokeRestoreInfo(); the restore step runs after and brings back the saved
+  choice). Applies to every type whose base is armbands: captains, double-sided, referee, awareness and country
+  bands (33 products on 11 Nov, all selling 8cm in every length; 8cm is +£2, +£3 double-sided, so the price a
+  customer first sees goes up by that). The DOMContentLoaded price seed wrote the base (5cm) price over the header
+  after init, so it now calls bespokeRefreshPriceDisplay() when S.useBgAlt is on: that also fixes a basket Amend of
+  an 8cm / No Frill / Inside & Outside design showing the cheaper price until something changed. Simulated on live
+  1424: header and buy bar £12.00, 8cm button selected, 8cm variation found, 8cm preview art uploaded.
 - **1.5.11 — blog post featured image under the title, 3:2 (10 Nov).** Nick: the four new blog posts "look very
   strange with big block imagery at the top". Astra prints the featured image as `.post-thumb-img-content` FIRST in
   `.entry-header`, above the title, at its "large" size and pushed left (a 576x1024 portrait block on boxing and

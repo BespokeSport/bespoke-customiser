@@ -8055,7 +8055,9 @@ var BG_VARIANT_LABELS = {
   // captures it. NB: any future type using requireAlt:true will hit the same
   // ordering trap.
   pennant:  { section: 'Pennant style',  primary: 'With Frill', alt: 'No Frill', requireAlt: false },
-  armbands: { section: 'Band thickness', primary: '5cm band',   alt: '8cm band', requireAlt: false },
+  // startAlt: the page opens on the second option. Armbands start on 8cm
+  // (Nick, 11 Nov 2026); every armband sells 8cm in every length.
+  armbands: { section: 'Band thickness', primary: '5cm band',   alt: '8cm band', requireAlt: false, startAlt: true },
   // Grip socks sell "Outside Facing" and "Inside & Outside Facing (extra £2)",
   // but until 21 Sep 2026 nothing in the customiser chose between them, so
   // every order went through as Outside Facing and the £2 option could never
@@ -9130,8 +9132,13 @@ function initBgVariantToggle(){
   if (primEl) _setVariantBtnLabel(primEl, bespokeT(labels.primary));
   if (altEl)  _setVariantBtnLabel(altEl,  bespokeT(labels.alt));
   row.style.display = '';
+  // A type with startAlt opens on its second option (armbands: 8cm). Only on
+  // a fresh page: a design reopened from the basket brings its own choice
+  // back in the 'restore' step, which runs after this one.
+  // (The header price follows it: see the DOMContentLoaded price seed.)
+  if (labels.startAlt && !bespokeRestoreInfo()) S.useBgAlt = true;
   // Sync the buttons' visual state with the current S.useBgAlt value
-  // (defaults to false → primary option selected on first paint).
+  // (false → primary option selected on first paint, unless startAlt).
   syncBgVariantButtons();
 }
 
@@ -10159,6 +10166,11 @@ document.addEventListener('DOMContentLoaded', function() {
     for (var i = 0; i < priceEls.length; i++) {
       priceEls[i].textContent = window.BespokeConfig.price;
     }
+    // The base price is the cheaper option's. When the page opened on the
+    // other one (armbands start on 8cm; a basket Amend can bring back 8cm or
+    // No Frill), this seed ran after that and showed the wrong price until
+    // the customer changed something, so show the chosen option's price.
+    if (window.S && S.useBgAlt && typeof bespokeRefreshPriceDisplay === 'function') bespokeRefreshPriceDisplay();
   }
 });
 
