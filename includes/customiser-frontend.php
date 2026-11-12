@@ -646,6 +646,83 @@ function bespoke_render_customiser( $atts ) {
                 ];
             }
 
+            // Where a picture is drawn, top to bottom, in canvas units: each
+            // separate piece, so a gradient can run down each one. Before 1.5.14
+            // a fade ran down the whole 1200-unit picture, and a band (y 137–436
+            // of it) showed only 11–36% of it: #b42e2e → #ff0000 looked like
+            // #bd2929 → #cf1d1d (order 7799; Nick, 12 Nov 2026). An armband
+            // picture holds two pieces, the flat band (y 135–438) and the 3D band
+            // (582–1092), so each gets the whole fade. Gaps under 30 units are
+            // closed and slivers under 12 dropped. Read from a small copy of the
+            // picture's alpha, once per picture; null when it can't be read,
+            // which keeps the old whole-picture fade.
+            var _alphaRunsCache = {};
+            function alphaRuns(url){
+                if (!url || !isRasterUrl(url)) return Promise.resolve(null);
+                if (_alphaRunsCache[url]) return _alphaRunsCache[url];
+                return _alphaRunsCache[url] = new Promise(function(resolve){
+                    var im = new Image();
+                    im.onload = function(){
+                        try {
+                            var W = im.naturalWidth, H = im.naturalHeight;
+                            if (!W || !H) return resolve(null);
+                            var k = Math.min(1, 400 / Math.max(W, H));
+                            var w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
+                            var c = document.createElement('canvas');
+                            c.width = w; c.height = h;
+                            var cx = c.getContext('2d');
+                            cx.drawImage(im, 0, 0, w, h);
+                            var a = cx.getImageData(0, 0, w, h).data;
+                            // The picture covers the 1200 × 1200 canvas
+                            // ("xMidYMid slice"), so scale and centre it the same.
+                            var s = Math.max(1200 / W, 1200 / H);
+                            var oy = (1200 - H * s) / 2;
+                            var at = function(y){ return oy + (y / k) * s; };
+                            var runs = [], start = -1;
+                            for (var y = 0; y <= h; y++) {
+                                var on = false;
+                                if (y < h) {
+                                    for (var x = 0; x < w; x++) {
+                                        if (a[(y * w + x) * 4 + 3] > 8) { on = true; break; }
+                                    }
+                                }
+                                if (on && start < 0) start = y;
+                                if (!on && start >= 0) {
+                                    var r = { y0: at(start), y1: at(y) };
+                                    var last = runs[runs.length - 1];
+                                    if (last && r.y0 - last.y1 < 30) last.y1 = r.y1;
+                                    else runs.push(r);
+                                    start = -1;
+                                }
+                            }
+                            runs = runs.filter(function(r){ return r.y1 - r.y0 >= 12; });
+                            resolve(runs.length ? runs : null);
+                        } catch (e) {
+                            resolve(null);   // a picture from another site can't be read
+                        }
+                    };
+                    im.onerror = function(){ resolve(null); };
+                    im.src = url;
+                });
+            }
+
+            // Run a gradient down each piece of the shape: the first colour at
+            // the top of each piece, the second at its bottom.
+            function fitGradient(lg, runs, gradient){
+                lg.setAttribute('gradientUnits', 'userSpaceOnUse');
+                lg.setAttribute('x1', '0'); lg.setAttribute('x2', '0');
+                lg.setAttribute('y1', '0'); lg.setAttribute('y2', '1200');
+                while (lg.firstChild) lg.removeChild(lg.firstChild);
+                runs.forEach(function(r){
+                    [[r.y0, gradient.from], [r.y1, gradient.to]].forEach(function(p){
+                        var st = document.createElementNS(NS, 'stop');
+                        st.setAttribute('offset', (Math.max(0, Math.min(1200, p[0])) / 12).toFixed(2) + '%');
+                        st.setAttribute('stop-color', p[1]);
+                        lg.appendChild(st);
+                    });
+                });
+            }
+
             // Build a layer <g> from a URL (SVG or raster image), applying a tint colour
             // or gradient.
             //   - gradient set  → render a <rect> filled with linearGradient through
@@ -656,7 +733,9 @@ function bespoke_render_customiser( $atts ) {
             //   - tintColor set + vector    → set fill on the wrapper (cascades to paths)
             //   - tintColor set + raster-in-SVG → feColorMatrix luminance + tint
             // Returns a promise that resolves to the layer element.
-            function buildLayer(url, tintColor, label, gradient){
+            // shapeUrl: the design's base picture (its layer 1, the band), which
+            // a gradient follows on every layer (patterns have gaps).
+            function buildLayer(url, tintColor, label, gradient, shapeUrl){
                 // PNG/JPG/GIF/WebP — wrap in an SVG <image> element (covers viewport).
                 if (isRasterUrl(url)) {
                     var imgLayer = document.createElementNS(NS, 'g');
@@ -715,7 +794,19 @@ function bespoke_render_customiser( $atts ) {
                         rect.setAttribute('mask', 'url(#' + maskId + ')');
                         imgLayer.appendChild(rect);
 
-                        return Promise.resolve(imgLayer);
+                        // Run the fade down each piece of the base shape (see
+                        // alphaRuns). A layer with no readable base shape uses
+                        // its own top and bottom.
+                        var own = !shapeUrl || shapeUrl === url;
+                        return alphaRuns(own ? url : shapeUrl).then(function(runs){
+                            if (runs || own) return runs;
+                            return alphaRuns(url).then(function(r){
+                                return r ? [{ y0: r[0].y0, y1: r[r.length - 1].y1 }] : null;
+                            });
+                        }).then(function(runs){
+                            if (runs) fitGradient(lg, runs, gradient);
+                            return imgLayer;
+                        });
                     }
 
                     // ── Solid tint branch (raster) ──────────────────────────
@@ -1048,6 +1139,7 @@ function bespoke_render_customiser( $atts ) {
                         tint:     isPhotoUrl(padBaseUrl) ? null
                                                          : (window.S.bgColor || '#feef00'),
                         gradient: isPhotoUrl(padBaseUrl) ? null : (window.S.bgGradient || null),
+                        shape:    padBaseUrl,
                         label:    'pad-base'
                     });
                 }
@@ -1085,6 +1177,7 @@ function bespoke_render_customiser( $atts ) {
                         tint:     _isPhoto ? null : window.S.patColors[patIdx],
                         gradient: _isPhoto ? null
                                            : ((window.S.patGradients && window.S.patGradients[patIdx]) || null),
+                        shape:    padBaseUrl,
                         label:    'pattern-' + idx,
                         outside:  layer.outside === '1'
                     });
@@ -1122,7 +1215,7 @@ function bespoke_render_customiser( $atts ) {
                 // viewport boundary.
                 return Promise.all([
                     getPadCenteringOffset(padBaseUrl),
-                    Promise.all(stack.map(function(s){ return buildLayer(s.url, s.tint, s.label, s.gradient); }))
+                    Promise.all(stack.map(function(s){ return buildLayer(s.url, s.tint, s.label, s.gradient, s.shape); }))
                 ]).then(function(results){
                     var centerOffset = results[0] || {tx:0, ty:0};
                     var layers       = results[1];

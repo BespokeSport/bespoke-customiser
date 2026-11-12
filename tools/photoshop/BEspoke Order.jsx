@@ -770,10 +770,18 @@ app.bringToFront();
         var bg = order.colours.background, pat = order.colours.pattern;
         // A gradient is built as the band showed it, top to bottom (order
         // 7799 got its first colour only, darker than anything on the band).
-        var bgGrad = bandGradient(order.colours.background_gradient);
-        var patGrad = bandGradient(order.colours.pattern_gradient);
+        var fit = order.colours.gradient_fit;
+        var bgGrad = order.colours.background_gradient, patGrad = order.colours.pattern_gradient;
+        if (!(bgGrad && bgGrad.from && bgGrad.to)) bgGrad = null;
+        if (!(patGrad && patGrad.from && patGrad.to)) patGrad = null;
         var said = {};
         var layers = allLayers(group);
+        // The band's top and bottom: the BG layer. A fade is placed on each
+        // layer by where that layer sits in the band.
+        var band = null;
+        for (var b = 0; b < layers.length && !band; b++) {
+            if (layers[b].visible && zoneKey(layers[b].name) === 'bg') band = topBottom(layers[b]);
+        }
         for (var i = 0; i < layers.length; i++) {
             var l = layers[i];
             var n = zoneKey(l.name);
@@ -783,23 +791,45 @@ app.bringToFront();
             var what = isBg ? 'background' : 'pattern';
             if (!l.visible || (!colour && !grad)) continue;
             if (grad) {
-                if (setGradientOverlay(l, hexToRgb(grad.top), hexToRgb(grad.bottom))) {
-                    if (!said[what]) notes.push('The ' + what + ' is a gradient: ' + grad.top + ' at the top to ' + grad.bottom +
-                        ' at the bottom, as the band showed it (the customer picked ' + grad.from + ' to ' + grad.to + ')');
+                var tb = topBottom(l), r0 = 0, r1 = 1;
+                if (band && tb && band.bottom > band.top) {
+                    r0 = Math.max(0, Math.min(1, (tb.top - band.top) / (band.bottom - band.top)));
+                    r1 = Math.max(0, Math.min(1, (tb.bottom - band.top) / (band.bottom - band.top)));
+                }
+                var top = fadeAt(grad, fit, r0), bottom = fadeAt(grad, fit, r1);
+                if (setGradientOverlay(l, hexToRgb(top), hexToRgb(bottom))) {
+                    if (!said[what]) {
+                        var bandTop = fadeAt(grad, fit, 0), bandBottom = fadeAt(grad, fit, 1);
+                        notes.push('The ' + what + ' is a gradient: ' + bandTop + ' at the top of the band to ' + bandBottom + ' at the bottom' +
+                            (fit === 'shape' ? '' : ', as the band showed it (the customer picked ' + grad.from + ' to ' + grad.to + ')'));
+                    }
                     said[what] = true;
                     continue;
                 }
-                notes.push('"' + l.name + '" in ' + group.name + ': the gradient could not be made, so it is ' + grad.top +
-                    '. Make it ' + grad.top + ' at the top to ' + grad.bottom + ' at the bottom by hand');
-                colour = grad.top;
+                notes.push('"' + l.name + '" in ' + group.name + ': the gradient could not be made, so it is ' + top +
+                    '. Make it ' + top + ' at the top to ' + bottom + ' at the bottom by hand');
+                colour = top;
             }
             if (!setOverlay(l, hexToRgb(colour))) notes.push('"' + l.name + '" in ' + group.name + ' has no Color Overlay, so it kept its colour');
         }
     }
-    // The part of a website gradient that showed on the band (see BAND_TOP).
-    function bandGradient(g) {
-        if (!g || !g.from || !g.to) return null;
-        return { from: g.from, to: g.to, top: mixHex(g.from, g.to, BAND_TOP), bottom: mixHex(g.from, g.to, BAND_BOTTOM) };
+    // The colour a website gradient showed r of the way down the band (0 top,
+    // 1 bottom). From plugin 1.5.14 the website runs it down the band itself
+    // (the order says gradient_fit "shape"); older orders ran it down the whole
+    // picture, so the band showed only part of it (BAND_TOP).
+    function fadeAt(g, fit, r) {
+        var t = fit === 'shape' ? r : BAND_TOP + r * (BAND_BOTTOM - BAND_TOP);
+        return mixHex(g.from, g.to, t);
+    }
+    // A layer's top and bottom on the sheet, in pixels.
+    function topBottom(layer) {
+        try {
+            var bb = layer.bounds;
+            var t = bb[1].as('px'), btm = bb[3].as('px');
+            return btm > t ? { top: t, bottom: btm } : null;
+        } catch (e) {
+            return null;
+        }
     }
     function mixHex(a, b, t) {
         var x = hexToRgb(a), y = hexToRgb(b), out = '#';

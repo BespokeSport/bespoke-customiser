@@ -419,6 +419,8 @@ function bespoke_ps_armband_face( $f ) {
 			'pattern'             => (string) ( $pats[0] ?? ( $colours['pattern'] ?? '' ) ),
 			'background_gradient' => $colours['bg_gradient'] ?? null,
 			'pattern_gradient'    => $pgrads[0] ?? null,
+			// 'shape': the fade ran over the band itself (orders from 1.5.14).
+			'gradient_fit'        => (string) ( $colours['gradient_fit'] ?? '' ),
 		],
 		'text'       => $text,
 		'text_boxes' => $boxes,

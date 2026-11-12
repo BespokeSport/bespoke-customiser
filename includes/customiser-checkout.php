@@ -66,13 +66,55 @@ add_filter( 'woocommerce_checkout_fields', function ( $fields ) {
 	return $fields;
 } );
 
-/** The club, on the order screen under the billing address. */
+/** The club, on the order screen under the billing address, with a Copy button. */
 add_action( 'woocommerce_admin_order_data_after_billing_address', function ( $order ) {
 	$club = $order->get_meta( '_billing_club' );
 	if ( '' !== (string) $club ) {
-		echo '<p><strong>' . esc_html__( 'Club name', 'bespoke-customiser' ) . ':</strong> ' . esc_html( $club ) . '</p>';
+		$copy = function_exists( 'bespoke_admin_copy_button' ) ? ' ' . bespoke_admin_copy_button( (string) $club, 'Copy the club name' ) : '';
+		echo '<p><strong>' . esc_html__( 'Club name', 'bespoke-customiser' ) . ':</strong> ' . esc_html( $club ) . $copy . '</p>';
 	}
 } );
+
+/**
+ * A Copy button for the address, under the shipping address on the order
+ * screen, so it pastes straight into the label software one line per line
+ * (Nick, 12 Nov 2026). Laid out the way WooCommerce prints it, without the
+ * country when it is the shop's own. No shipping address: the billing one.
+ */
+add_action( 'woocommerce_admin_order_data_after_shipping_address', function ( $order ) {
+	if ( ! function_exists( 'bespoke_admin_copy_button' ) ) {
+		return;
+	}
+	$type = $order->has_shipping_address() ? 'shipping' : 'billing';
+	$text = bespoke_order_address_text( $order, $type );
+	if ( '' === $text ) {
+		return;
+	}
+	$label = 'shipping' === $type ? 'Address for the label' : 'No shipping address. Billing address';
+	echo '<p class="bespoke-copy-address"><strong>' . esc_html( $label ) . ':</strong> '
+		. bespoke_admin_copy_button( $text, 'Copy the address' ) . '</p>';
+} );
+
+/**
+ * An order's shipping or billing address as plain lines.
+ *
+ * @param WC_Order $order
+ * @param string   $type 'shipping' or 'billing'.
+ * @return string
+ */
+function bespoke_order_address_text( $order, $type ) {
+	$raw = $order->get_address( $type );
+	unset( $raw['email'], $raw['phone'] );
+	$raw = apply_filters( 'woocommerce_order_formatted_' . $type . '_address', $raw, $order );
+	if ( ! is_array( $raw ) || ! function_exists( 'WC' ) ) {
+		return '';
+	}
+	$text  = WC()->countries->get_formatted_address( $raw, "\n" );
+	$text  = str_ireplace( [ '<br/>', '<br />', '<br>' ], "\n", (string) $text );
+	$text  = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' );
+	$lines = array_filter( array_map( 'trim', explode( "\n", $text ) ), 'strlen' );
+	return implode( "\n", $lines );
+}
 
 /** The club, in the order emails (the shop's and the customer's). */
 add_filter( 'woocommerce_email_order_meta_fields', function ( $fields, $sent_to_admin, $order ) {

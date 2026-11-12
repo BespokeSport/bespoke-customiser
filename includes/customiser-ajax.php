@@ -1063,6 +1063,8 @@ function bespoke_parse_inside_face() {
             'number_text'       => $hex( $col['number_text'] ?? '' ),
             'bg_gradient'       => $grad( $col['bg_gradient'] ?? null ),
             'pattern_gradients' => $pattern_gradients,
+            // 'shape': fades ran over each shape on the page (1.5.14).
+            'gradient_fit'      => ( ( $col['gradient_fit'] ?? '' ) === 'shape' ) ? 'shape' : '',
         ],
         'fonts' => [
             'name'   => sanitize_text_field( $fon['name']   ?? '' ),
@@ -1262,6 +1264,10 @@ function bespoke_handle_add_to_cart() {
                 'number_text'       => sanitize_hex_color( $_POST['bespoke_colour_num']  ?? '' ),
                 'bg_gradient'       => bespoke_read_gradient( 'bg' ),
                 'pattern_gradients' => bespoke_collect_pattern_gradients(),
+                // 'shape' when the page ran each fade over its own shape
+                // (1.5.14); '' on older orders, where a fade ran down the
+                // whole picture (see bespoke_gradient_part()).
+                'gradient_fit'      => ( ( $_POST['bespoke_gradient_fit'] ?? '' ) === 'shape' ) ? 'shape' : '',
             ],
 
             // ── Fonts ─────────────────────────────────────────────────────────

@@ -1569,6 +1569,18 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.14 — fades run down the band itself; Copy buttons for address and club (12 Nov).** Nick said yes to
+  making a gradient show the two colours a customer picks. The raster branch of buildLayer() (customiser-
+  frontend.php) ran the fade down the whole 1200 picture. Now alphaRuns() reads the design's base picture
+  (layer 1, passed as `shape` in the stack) and fitGradient() gives each separate piece its own fade: an armband
+  picture holds the flat band (y 135–438) and the 3D band (582–1092). Patterns follow the base shape (their own
+  pictures have gaps); with no readable base a layer uses its own top and bottom. Checked on live's band picture
+  in a test drawing. New orders save colours.gradient_fit = "shape" (sent as bespoke_gradient_fit; inside face
+  in its colours JSON); the order card only shows "On the band" for older orders, and the Photoshop script uses
+  the picked ends for "shape" orders, placing each layer's fade by where it sits in the BG layer (fadeAt,
+  topBottom). Copy buttons: club name (after billing) and shipping address (after shipping; billing when there
+  is none), as WooCommerce lays it out, one line per line; bespoke_admin_copy_button() takes a tooltip.
+  Default form values set to 8cm on England (5212) only; the other 27 pre-designed armbands still to do.
 - **1.5.13 — design names and gradients on orders (12 Nov).** Nick found two orders built wrong in Photoshop.
   (1) 7864 said "Club" but the customer chose Bolt. The customiser saves a design as sanitize_title(title), but
   bespoke_design_label() looked keys up by post address, and on live the armband "Club" (7172) has the address

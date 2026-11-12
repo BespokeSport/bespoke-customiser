@@ -1414,17 +1414,20 @@ function bespoke_format_bg_variant( $d ) {
  * the gradient bar visually. Also emits the inline JS once per
  * request via bespoke_admin_emit_copy_script().
  */
-function bespoke_admin_copy_button( $hex ) {
+function bespoke_admin_copy_button( $hex, $title = '' ) {
     if ( ! $hex ) return '';
     bespoke_admin_emit_copy_script();
     $safe = esc_attr( $hex );
+    // Any text can be copied (an address keeps its line breaks, which an
+    // attribute holds as they are); $title is the tooltip, else "Copy …".
     return sprintf(
         '<button type="button" class="bespoke-copy-hex" data-bespoke-copy="%1$s" '
-        . 'title="Copy %1$s to clipboard" '
+        . 'title="%2$s" '
         . 'style="all:unset;cursor:pointer;font-size:10px;font-weight:700;color:#2E7D32;text-transform:uppercase;letter-spacing:.5px;background:#E8F5E9;padding:2px 7px;border-radius:3px;line-height:1.4;border:1px solid #C8E6C9;">'
         . 'Copy'
         . '</button>',
-        $safe
+        $safe,
+        esc_attr( $title !== '' ? $title : 'Copy ' . $hex . ' to clipboard' )
     );
 }
 
@@ -2512,7 +2515,9 @@ function bespoke_render_admin_generic_card( $product_label, $d, $opts = [] ) {
                 // from #b42e2e at the top to #ff0000 at the bottom.
                 // Armbands also say what it looked like on the band, which is
                 // what the Photoshop file is built with (see gradient_band).
-                $band = ( isset( $opts['gradient_band'] ) && is_array( $opts['gradient_band'] ) ) ? $opts['gradient_band'] : null;
+                // Orders from 1.5.14 on ran the fade over the band itself, so
+                // the picked ends are what showed.
+                $band = ( isset( $opts['gradient_band'] ) && is_array( $opts['gradient_band'] ) && ( $d['colours']['gradient_fit'] ?? '' ) !== 'shape' ) ? $opts['gradient_band'] : null;
                 $zone = function( $hex, $grad ) use ( $swatch, $band ) {
                     if ( is_array( $grad ) && ! empty( $grad['from'] ) && ! empty( $grad['to'] ) ) {
                         $html = bespoke_admin_gradient_swatch( $grad );

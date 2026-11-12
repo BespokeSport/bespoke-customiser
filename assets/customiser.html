@@ -9531,7 +9531,9 @@ function _bespokeFaceInsideJson(data){
       patterns:    patCols,
       name_text:   data.nameColor, number_text: data.numColor,
       bg_gradient: (data.bgGradient && data.bgGradient.from && data.bgGradient.to) ? data.bgGradient : null,
-      pattern_gradients: (data.patGradients || []).map(function(g){ return (g && g.from && g.to) ? g : null; })
+      pattern_gradients: (data.patGradients || []).map(function(g){ return (g && g.from && g.to) ? g : null; }),
+      // Fades run over each shape, not the whole picture (1.5.14).
+      gradient_fit: 'shape'
     },
     fonts: {
       name:   nameFont ? nameFont.label : data.nameFontFamily,
@@ -9889,6 +9891,10 @@ function _bespokeCommitAddToCart(cfg, btn, insideFace) {
 
     // Gradients — only sent when the customer actually picked one. PHP
     // treats missing fields as solid colour for that zone (back-compat).
+    // gradient_fit: this page runs a fade over each shape, not the whole
+    // picture (1.5.14), so production builds it end to end. Orders from older
+    // pages don't send it and keep the old reading.
+    formData.append('bespoke_gradient_fit', 'shape');
     if (S.bgGradient && S.bgGradient.from && S.bgGradient.to) {
       formData.append('bespoke_gradient_bg_from', S.bgGradient.from);
       formData.append('bespoke_gradient_bg_to',   S.bgGradient.to);
