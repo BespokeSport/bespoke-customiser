@@ -8,7 +8,8 @@
 // master is never touched, and the PSD lands in the club folder Nick already
 // made — the club name typed at checkout often differs from his), then:
 //   - shows the customer's design and hides the others
-//   - sets the BG and Pattern colours (their Color Overlays)
+//   - sets the BG and Pattern colours (their Color Overlays), or a Gradient
+//     Overlay where the customer chose a gradient
 //   - switches on the right size marker in each band row it fills
 //   - sets the "C" text: words, font, colour, size, place, angle
 //   - places each badge as a smart object where the customer put it
@@ -55,6 +56,12 @@ app.bringToFront();
     // Website design names that differ from the master's group names.
     var ALIASES = { retro: 'retropompey', side: 'teamside' };
     var A4_CM = 29.7;
+    // The website stretches an armband gradient over its whole 1200-unit
+    // picture, top to bottom, and the band only fills y 137–436 of it. So the
+    // band shows the part from 11% to 36% of the way from the first colour to
+    // the second: order 7799 picked #b42e2e to #ff0000 and its band showed
+    // #bd2929 at the top to #cf1d1d at the bottom (measured, 12 Nov 2026).
+    var BAND_TOP = 137 / 1200, BAND_BOTTOM = 436 / 1200;
     var fontCache = {};   // font name → PostScript name, filled as fonts are looked up
     // The customiser's font names, where they differ from the installed
     // font's family (checked against Nick's PC, 3 Nov 2026). The first four
@@ -761,24 +768,46 @@ app.bringToFront();
     }
     function colourDesign(group, order, notes) {
         var bg = order.colours.background, pat = order.colours.pattern;
-        if (order.colours.background_gradient) {
-            notes.push('The background was a gradient (' + order.colours.background_gradient.from + ' to ' +
-                order.colours.background_gradient.to + '); it has been set to the first colour');
-            bg = order.colours.background_gradient.from;
-        }
-        if (order.colours.pattern_gradient) {
-            notes.push('The pattern was a gradient (' + order.colours.pattern_gradient.from + ' to ' +
-                order.colours.pattern_gradient.to + '); it has been set to the first colour');
-            pat = order.colours.pattern_gradient.from;
-        }
+        // A gradient is built as the band showed it, top to bottom (order
+        // 7799 got its first colour only, darker than anything on the band).
+        var bgGrad = bandGradient(order.colours.background_gradient);
+        var patGrad = bandGradient(order.colours.pattern_gradient);
+        var said = {};
         var layers = allLayers(group);
         for (var i = 0; i < layers.length; i++) {
             var l = layers[i];
             var n = zoneKey(l.name);
-            var colour = n === 'bg' ? bg : (n.indexOf('pattern') >= 0 ? pat : '');
-            if (!colour || !l.visible) continue;
+            var isBg = n === 'bg', isPat = n.indexOf('pattern') >= 0;
+            var colour = isBg ? bg : (isPat ? pat : '');
+            var grad = isBg ? bgGrad : (isPat ? patGrad : null);
+            var what = isBg ? 'background' : 'pattern';
+            if (!l.visible || (!colour && !grad)) continue;
+            if (grad) {
+                if (setGradientOverlay(l, hexToRgb(grad.top), hexToRgb(grad.bottom))) {
+                    if (!said[what]) notes.push('The ' + what + ' is a gradient: ' + grad.top + ' at the top to ' + grad.bottom +
+                        ' at the bottom, as the band showed it (the customer picked ' + grad.from + ' to ' + grad.to + ')');
+                    said[what] = true;
+                    continue;
+                }
+                notes.push('"' + l.name + '" in ' + group.name + ': the gradient could not be made, so it is ' + grad.top +
+                    '. Make it ' + grad.top + ' at the top to ' + grad.bottom + ' at the bottom by hand');
+                colour = grad.top;
+            }
             if (!setOverlay(l, hexToRgb(colour))) notes.push('"' + l.name + '" in ' + group.name + ' has no Color Overlay, so it kept its colour');
         }
+    }
+    // The part of a website gradient that showed on the band (see BAND_TOP).
+    function bandGradient(g) {
+        if (!g || !g.from || !g.to) return null;
+        return { from: g.from, to: g.to, top: mixHex(g.from, g.to, BAND_TOP), bottom: mixHex(g.from, g.to, BAND_BOTTOM) };
+    }
+    function mixHex(a, b, t) {
+        var x = hexToRgb(a), y = hexToRgb(b), out = '#';
+        for (var i = 0; i < 3; i++) {
+            var v = Math.round(x[i] + (y[i] - x[i]) * t);
+            out += (v < 16 ? '0' : '') + v.toString(16);
+        }
+        return out;
     }
     function allLayers(set) {
         var out = [];
@@ -793,6 +822,112 @@ app.bringToFront();
         hex = String(hex).replace('#', '');
         if (hex.length === 3) hex = hex.charAt(0) + hex.charAt(0) + hex.charAt(1) + hex.charAt(1) + hex.charAt(2) + hex.charAt(2);
         return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+    }
+    // Give the layer a Gradient Overlay running from top (rgb) to bottom (rgb),
+    // across the layer's own bounds, keeping its other effects. Its Color
+    // Overlay is switched off, as it would sit on top and hide the gradient.
+    function setGradientOverlay(layer, top, bottom) {
+        var wasVisible = layer.visible;
+        app.activeDocument.activeLayer = layer;
+        layer.visible = wasVisible;
+        var ref = new ActionReference();
+        ref.putEnumerated(cTID('Lyr '), cTID('Ordn'), cTID('Trgt'));
+        var desc = executeActionGet(ref);
+        var fx;
+        if (desc.hasKey(sTID('layerEffects'))) {
+            fx = desc.getObjectValue(sTID('layerEffects'));
+        } else {
+            fx = new ActionDescriptor();
+            fx.putUnitDouble(cTID('Scl '), cTID('#Prc'), 100);
+        }
+        var multi = fx.hasKey(sTID('solidFillMulti')) || fx.hasKey(sTID('gradientFillMulti'));
+        if (fx.hasKey(sTID('solidFillMulti'))) {
+            var list = fx.getList(sTID('solidFillMulti'));
+            var fresh = new ActionList();
+            for (var i = 0; i < list.count; i++) {
+                var one = list.getObjectValue(i);
+                one.putBoolean(sTID('enabled'), false);
+                fresh.putObject(sTID('solidFill'), one);
+            }
+            fx.putList(sTID('solidFillMulti'), fresh);
+        } else if (fx.hasKey(sTID('solidFill'))) {
+            var so = fx.getObjectValue(sTID('solidFill'));
+            so.putBoolean(sTID('enabled'), false);
+            fx.putObject(sTID('solidFill'), sTID('solidFill'), so);
+        }
+        var gf = gradientFill(top, bottom);
+        if (multi) {
+            var gl = new ActionList();
+            gl.putObject(sTID('gradientFill'), gf);
+            fx.putList(sTID('gradientFillMulti'), gl);
+        } else {
+            fx.putObject(sTID('gradientFill'), sTID('gradientFill'), gf);
+        }
+        var set = new ActionDescriptor();
+        var target = new ActionReference();
+        target.putProperty(cTID('Prpr'), cTID('Lefx'));
+        target.putEnumerated(cTID('Lyr '), cTID('Ordn'), cTID('Trgt'));
+        set.putReference(cTID('null'), target);
+        set.putObject(cTID('T   '), cTID('Lefx'), fx);
+        try {
+            executeAction(cTID('setd'), set, DialogModes.NO);
+        } catch (e) {
+            return false;
+        }
+        return true;
+    }
+    // A Gradient Overlay: two colour stops, solid all the way, pointing down
+    // (-90°), so the first stop is at the top of the layer.
+    function gradientFill(top, bottom) {
+        var g = new ActionDescriptor();
+        g.putString(cTID('Nm  '), 'BEspoke order');
+        g.putEnumerated(cTID('GrdF'), cTID('GrdF'), cTID('CstS'));
+        g.putDouble(cTID('Intr'), 4096);
+        var cols = new ActionList();
+        cols.putObject(cTID('Clrt'), colourStop(top, 0));
+        cols.putObject(cTID('Clrt'), colourStop(bottom, 4096));
+        g.putList(cTID('Clrs'), cols);
+        var trans = new ActionList();
+        trans.putObject(cTID('TrnS'), opacityStop(0));
+        trans.putObject(cTID('TrnS'), opacityStop(4096));
+        g.putList(cTID('Trns'), trans);
+        var gf = new ActionDescriptor();
+        gf.putBoolean(cTID('enab'), true);
+        gf.putBoolean(sTID('present'), true);
+        gf.putBoolean(sTID('showInDialog'), true);
+        gf.putEnumerated(cTID('Md  '), cTID('BlnM'), cTID('Nrml'));
+        gf.putUnitDouble(cTID('Opct'), cTID('#Prc'), 100);
+        gf.putObject(cTID('Grad'), cTID('Grdn'), g);
+        gf.putUnitDouble(cTID('Angl'), cTID('#Ang'), -90);
+        gf.putEnumerated(cTID('Type'), cTID('GrdT'), cTID('Lnr '));
+        gf.putBoolean(cTID('Rvrs'), false);
+        gf.putBoolean(cTID('Dthr'), false);
+        gf.putBoolean(cTID('Algn'), true);
+        gf.putUnitDouble(cTID('Scl '), cTID('#Prc'), 100);
+        var off = new ActionDescriptor();
+        off.putUnitDouble(cTID('Hrzn'), cTID('#Prc'), 0);
+        off.putUnitDouble(cTID('Vrtc'), cTID('#Prc'), 0);
+        gf.putObject(cTID('Ofst'), cTID('Pnt '), off);
+        return gf;
+    }
+    function colourStop(rgb, at) {
+        var c = new ActionDescriptor();
+        c.putDouble(cTID('Rd  '), rgb[0]);
+        c.putDouble(cTID('Grn '), rgb[1]);
+        c.putDouble(cTID('Bl  '), rgb[2]);
+        var s = new ActionDescriptor();
+        s.putObject(cTID('Clr '), cTID('RGBC'), c);
+        s.putEnumerated(cTID('Type'), cTID('Clry'), cTID('UsrS'));
+        s.putInteger(cTID('Lctn'), at);
+        s.putInteger(cTID('Mdpn'), 50);
+        return s;
+    }
+    function opacityStop(at) {
+        var s = new ActionDescriptor();
+        s.putUnitDouble(cTID('Opct'), cTID('#Prc'), 100);
+        s.putInteger(cTID('Lctn'), at);
+        s.putInteger(cTID('Mdpn'), 50);
+        return s;
     }
     // Change the colour of the layer's Color Overlay, keeping its other effects.
     function setOverlay(layer, rgb) {

@@ -51,19 +51,87 @@ function bespoke_design_label( $slug ) {
     if ( $slug === '' ) return '';
     if ( isset( $cache[ $slug ] ) ) return $cache[ $slug ];
 
+    $post  = bespoke_find_design_post( $slug );
+    $label = $post
+        ? $post->post_title
+        : ucwords( str_replace( [ '-', '_' ], ' ', $slug ) );
+
+    return $cache[ $slug ] = $label;
+}
+
+/**
+ * The design post an order's design key stands for.
+ *
+ * The customiser saves a design as sanitize_title( its title ), "bolt" for
+ * "Bolt" (customiser-frontend.php, the registered designs' "id"), NOT as the
+ * post's own address. The two differ wherever a design was renamed or made
+ * as a copy: on live (12 Nov 2026) the captain armband "Club" has the
+ * address "bolt", and "Bolt" has "apex-3". Looking keys up by address read
+ * every Bolt order as "Club": the order card, the basket, the emails, and the
+ * Photoshop file, which then showed the Club design (orders 7727, 7864).
+ * "Design 4" read as "Sniper" the same way.
+ *
+ * So the title comes first, and the address only for a key no title gives
+ * (orders saved before designs came from the admin, or a design renamed
+ * since). Namesakes (a "Bolt" for armbands, shin pads, bottles…) all carry
+ * the same title; $type picks the one made for that product, for callers
+ * that need its layers.
+ *
+ * @param string $key  The saved design key.
+ * @param string $type Optional product type.
+ * @return WP_Post|null
+ */
+function bespoke_find_design_post( $key, $type = '' ) {
+    static $by_title = null;
+
+    $key = trim( (string) $key );
+    if ( $key === '' ) return null;
+
+    if ( $by_title === null ) {
+        $by_title = [];
+        $posts    = get_posts( [
+            'post_type'              => 'bespoke_design',
+            'post_status'            => [ 'publish', 'private', 'draft', 'pending', 'future' ],
+            'numberposts'            => -1,
+            'orderby'                => 'ID',
+            'order'                  => 'ASC',
+            'suppress_filters'       => true,
+            'update_post_meta_cache' => false,
+            'update_post_term_cache' => false,
+        ] );
+        // Published designs first: they are what the customiser offers.
+        usort( $posts, function ( $a, $b ) {
+            return ( $a->post_status === 'publish' ? 0 : 1 ) - ( $b->post_status === 'publish' ? 0 : 1 );
+        } );
+        foreach ( $posts as $p ) {
+            $by_title[ sanitize_title( $p->post_title ) ][] = $p;
+        }
+    }
+
+    if ( ! empty( $by_title[ $key ] ) ) {
+        $list = $by_title[ $key ];
+        if ( $type !== '' && count( $list ) > 1 ) {
+            $types = [ $type ];
+            if ( function_exists( 'bespoke_inherit_product_type' ) ) {
+                $types[] = bespoke_inherit_product_type( $type );
+            }
+            foreach ( $list as $p ) {
+                if ( array_intersect( $types, (array) get_post_meta( $p->ID, '_bespoke_products', true ) ) ) {
+                    return $p;
+                }
+            }
+        }
+        return $list[0];
+    }
+
     $posts = get_posts( [
         'post_type'        => 'bespoke_design',
-        'name'             => $slug,
+        'name'             => $key,
         'posts_per_page'   => 1,
         'post_status'      => 'any',
         'suppress_filters' => true,
     ] );
-
-    $label = ! empty( $posts )
-        ? $posts[0]->post_title
-        : ucwords( str_replace( [ '-', '_' ], ' ', $slug ) );
-
-    return $cache[ $slug ] = $label;
+    return $posts ? $posts[0] : null;
 }
 
 

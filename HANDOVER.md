@@ -1569,6 +1569,22 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.13 — design names and gradients on orders (12 Nov).** Nick found two orders built wrong in Photoshop.
+  (1) 7864 said "Club" but the customer chose Bolt. The customiser saves a design as sanitize_title(title), but
+  bespoke_design_label() looked keys up by post address, and on live the armband "Club" (7172) has the address
+  "bolt" while "Bolt" (7136) is "apex-3". So every Bolt order read "Club" in the basket, emails, order card and
+  Photoshop file (which then showed the Club design): 7727 and 7864 since launch. "Design 4" read "Sniper" the
+  same way (no orders yet). New bespoke_find_design_post($key, $type): title first (published first, $type picks
+  among namesakes), address only as a fallback. Used by the label and by bespoke_ps_design_zones (shin pads).
+  (2) 7799 printed #b42e2e: the customer set a background gradient #b42e2e → #ff0000. The order card showed only
+  #ff0000 and the script used the first colour. Raster layers get their gradient over the WHOLE 1200 picture
+  (customiser-frontend.php buildLayer), and the band is y 137–436 of it, so the band really showed #bd2929 →
+  #cf1d1d (matches the preview PNG pixel for pixel). The armband card now shows the picked ends AND "On the band"
+  (bespoke_gradient_part(), opt gradient_band); every generic card shows gradients. The script builds a real
+  Gradient Overlay (-90°, align with layer) from the band colours and switches the Color Overlay off; tested in
+  the stand-in (solidFill and solidFillMulti) on 7799 and 7864, NOT yet in real Photoshop. Shin pads still get
+  the first colour of a gradient (their layers mix SVG and PNG). Open question for Nick: make the website run a
+  gradient over the band itself, so what a customer picks is what they see.
 - **1.5.12 — armbands open on 8cm (11 Nov).** Nick asked for 8cm bands to be selected when a customer first lands.
   BG_VARIANT_LABELS.armbands gets `startAlt: true`; initBgVariantToggle() sets S.useBgAlt = true for it unless the
   page was reopened from the basket (bespokeRestoreInfo(); the restore step runs after and brings back the saved

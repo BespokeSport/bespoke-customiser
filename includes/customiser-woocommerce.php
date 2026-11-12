@@ -886,22 +886,7 @@ function bespoke_render_admin_shinpads( $d, $item ) {
     // skip the per-stop solid squares and just show "#hex [Copy]"
     // for each end of the gradient.
     $gradient_swatch = function( $grad ) {
-        if ( empty( $grad['from'] ) || empty( $grad['to'] ) ) return '—';
-        $from = esc_attr( $grad['from'] );
-        $to   = esc_attr( $grad['to']   );
-        return sprintf(
-            '<span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">'
-            . '<span style="display:inline-block;width:36px;height:14px;border-radius:3px;background:linear-gradient(180deg,%1$s,%2$s);border:1px solid rgba(0,0,0,0.15);flex-shrink:0;" title="Gradient %1$s → %2$s"></span>'
-            . '<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;"><code>%1$s</code>%3$s</span>'
-            . '<span style="font-size:11px;color:#666;">→</span>'
-            . '<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;"><code>%2$s</code>%4$s</span>'
-            . '<span style="font-size:10px;font-weight:700;color:#2E7D32;text-transform:uppercase;letter-spacing:.5px;background:#E8F5E9;padding:2px 6px;border-radius:3px;">Gradient</span>'
-            . '</span>',
-            $from,
-            $to,
-            bespoke_admin_copy_button( $grad['from'] ),
-            bespoke_admin_copy_button( $grad['to']   )
-        );
+        return bespoke_admin_gradient_swatch( $grad );
     };
 
     // Helper: render either a solid swatch or gradient swatch depending
@@ -1470,6 +1455,63 @@ function bespoke_admin_colour_swatch( $hex ) {
 }
 
 /**
+ * A gradient (from → to) with a Copy button on each end. The website runs
+ * it from the top of the zone (from) to the bottom (to), as the bar does.
+ *
+ * @param array $grad { from, to }
+ * @return string
+ */
+function bespoke_admin_gradient_swatch( $grad ) {
+    if ( empty( $grad['from'] ) || empty( $grad['to'] ) ) return '—';
+    $from = esc_attr( $grad['from'] );
+    $to   = esc_attr( $grad['to']   );
+    return sprintf(
+        '<span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">'
+        . '<span style="display:inline-block;width:36px;height:14px;border-radius:3px;background:linear-gradient(180deg,%1$s,%2$s);border:1px solid rgba(0,0,0,0.15);flex-shrink:0;" title="Gradient %1$s → %2$s"></span>'
+        . '<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;"><code>%1$s</code>%3$s</span>'
+        . '<span style="font-size:11px;color:#666;">→</span>'
+        . '<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;"><code>%2$s</code>%4$s</span>'
+        . '<span style="font-size:10px;font-weight:700;color:#2E7D32;text-transform:uppercase;letter-spacing:.5px;background:#E8F5E9;padding:2px 6px;border-radius:3px;">Gradient</span>'
+        . '</span>',
+        $from,
+        $to,
+        bespoke_admin_copy_button( $grad['from'] ),
+        bespoke_admin_copy_button( $grad['to']   )
+    );
+}
+
+/**
+ * The stretch of a gradient between two points of the picture it is drawn
+ * over. The customiser runs a gradient down its whole 1200-unit picture, so
+ * a zone that fills only part of it shows only part of the gradient. An
+ * armband fills y 137–436: order 7799 picked #b42e2e to #ff0000 and its band
+ * showed #bd2929 to #cf1d1d (12 Nov 2026). The Photoshop script works the
+ * same out for itself (BAND_TOP in BEspoke Order.jsx).
+ *
+ * @param array $grad { from, to }
+ * @param float $y0   Top of the zone, in picture units (of 1200).
+ * @param float $y1   Bottom of the zone.
+ * @return array { from, to }
+ */
+function bespoke_gradient_part( $grad, $y0, $y1 ) {
+    $rgb = function ( $hex ) {
+        $hex = ltrim( (string) $hex, '#' );
+        if ( strlen( $hex ) === 3 ) $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        return [ hexdec( substr( $hex, 0, 2 ) ), hexdec( substr( $hex, 2, 2 ) ), hexdec( substr( $hex, 4, 2 ) ) ];
+    };
+    $a   = $rgb( $grad['from'] );
+    $b   = $rgb( $grad['to'] );
+    $mix = function ( $t ) use ( $a, $b ) {
+        $out = '#';
+        for ( $i = 0; $i < 3; $i++ ) {
+            $out .= sprintf( '%02x', (int) round( $a[ $i ] + ( $b[ $i ] - $a[ $i ] ) * $t ) );
+        }
+        return $out;
+    };
+    return [ 'from' => $mix( $y0 / 1200 ), 'to' => $mix( $y1 / 1200 ) ];
+}
+
+/**
  * Emit the inline JS that powers the "Copy" buttons in colour
  * swatches. Static flag guarantees the script tag is printed at most
  * once per request — first colour swatch on the page wins, every
@@ -1566,6 +1608,7 @@ function bespoke_render_cart_armbands( $item_data, $d ) {
 
 function bespoke_render_admin_armbands( $d, $item ) {
     echo bespoke_render_admin_generic_card( 'Captain Armband', $d, [
+        'gradient_band' => [ 137, 436 ], // the band's place in the 1200-unit picture
         'size_label'    => 'Diameter',
         'show_variant'  => 'Band thickness',
         'show_text'     => [ 'left_name' => 'Slogan / name' ],
@@ -1621,6 +1664,7 @@ function bespoke_render_admin_double_sided_armbands( $d, $item ) {
     if ( is_array( $inside ) ) {
         printf( $band, 'Inside face', '(against the arm)' );
         echo bespoke_render_admin_generic_card( 'Captain Armband — Inside', $inside, [
+            'gradient_band' => [ 137, 436 ], // the band's place in the 1200-unit picture
             'size_label'  => 'Diameter',
             'show_text'   => [ 'left_name' => 'Slogan / name' ],
             'badge_sides' => true,
@@ -2463,9 +2507,28 @@ function bespoke_render_admin_generic_card( $product_label, $d, $opts = [] ) {
                     echo $section( 'Second badge', $b2_html );
                 }
 
+                // A zone the customer gave a gradient shows both ends: order
+                // 7799's background read "#ff0000" here when it was a fade
+                // from #b42e2e at the top to #ff0000 at the bottom.
+                // Armbands also say what it looked like on the band, which is
+                // what the Photoshop file is built with (see gradient_band).
+                $band = ( isset( $opts['gradient_band'] ) && is_array( $opts['gradient_band'] ) ) ? $opts['gradient_band'] : null;
+                $zone = function( $hex, $grad ) use ( $swatch, $band ) {
+                    if ( is_array( $grad ) && ! empty( $grad['from'] ) && ! empty( $grad['to'] ) ) {
+                        $html = bespoke_admin_gradient_swatch( $grad );
+                        if ( $band ) {
+                            $html .= '<br><span style="font-weight:400;color:#666;">On the band, top to bottom:</span><br>'
+                                . bespoke_admin_gradient_swatch( bespoke_gradient_part( $grad, $band[0], $band[1] ) );
+                        }
+                        return $html;
+                    }
+                    return $swatch( $hex );
+                };
+                $bg_grad  = $d['colours']['bg_gradient'] ?? null;
+                $pat_grad = ( (array) ( $d['colours']['pattern_gradients'] ?? [] ) )[0] ?? null;
                 $colour_rows = '';
-                if ( ! empty( $d['colours']['background'] ) && ! $hide_design_colours ) $colour_rows .= $row( 'Background',  $swatch( $d['colours']['background'] ) );
-                if ( ! empty( $d['colours']['pattern'] )    && ! $hide_design_colours ) $colour_rows .= $row( 'Pattern',     $swatch( $d['colours']['pattern'] ) );
+                if ( ( ! empty( $d['colours']['background'] ) || is_array( $bg_grad ) ) && ! $hide_design_colours ) $colour_rows .= $row( 'Background', $zone( $d['colours']['background'] ?? '', $bg_grad ) );
+                if ( ( ! empty( $d['colours']['pattern'] )    || is_array( $pat_grad ) ) && ! $hide_design_colours ) $colour_rows .= $row( 'Pattern',    $zone( $d['colours']['pattern'] ?? '', $pat_grad ) );
                 if ( ! empty( $d['colours']['name_text']    ) ) $colour_rows .= $row( 'Name text',   $swatch( $d['colours']['name_text'] ) );
                 if ( ! empty( $d['colours']['number_text'] ) && in_array( 'left_number', array_keys( $show_text ), true ) ) {
                     $colour_rows .= $row( 'Bottom text', $swatch( $d['colours']['number_text'] ) );

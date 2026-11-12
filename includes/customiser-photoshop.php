@@ -541,7 +541,7 @@ function bespoke_ps_payload_shinpads( $order, $item, $customisation ) {
 		'size'      => $size,
 		'size_raw'  => $raw_size,
 		'design'    => [ 'slug' => $slug, 'label' => $label ],
-		'zones'     => bespoke_ps_design_zones( $slug, $colours ),
+		'zones'     => bespoke_ps_design_zones( $slug, $colours, (string) ( $customisation['type'] ?? '' ) ),
 		'pads'      => $pads,
 		'images'    => $images,
 		'notes'     => (string) ( $d['notes'] ?? '' ),
@@ -570,21 +570,16 @@ function bespoke_ps_pad_place( $side, $x, $y, $size ) {
  *
  * @param string $slug
  * @param array  $colours The order's colours.
+ * @param string $type    The product type, to pick the shin pad design among namesakes.
  * @return array[] [ { name, colour, gradient } ]
  */
-function bespoke_ps_design_zones( $slug, $colours ) {
+function bespoke_ps_design_zones( $slug, $colours, $type = '' ) {
 	$pats   = (array) ( $colours['patterns'] ?? [] );
 	$grads  = (array) ( $colours['pattern_gradients'] ?? [] );
 	$layers = [];
-	$posts  = get_posts( [
-		'post_type'        => 'bespoke_design',
-		'name'             => $slug,
-		'posts_per_page'   => 1,
-		'post_status'      => 'any',
-		'suppress_filters' => true,
-	] );
-	if ( $posts ) {
-		$layers = array_values( (array) get_post_meta( $posts[0]->ID, '_bespoke_layers', true ) );
+	$post   = function_exists( 'bespoke_find_design_post' ) ? bespoke_find_design_post( $slug, $type ) : null;
+	if ( $post ) {
+		$layers = array_values( (array) get_post_meta( $post->ID, '_bespoke_layers', true ) );
 	}
 	$zones = [ [ 'name' => 'BG', 'colour' => (string) ( $colours['background'] ?? '' ), 'gradient' => $colours['bg_gradient'] ?? null ] ];
 	$count = max( count( $layers ) - 1, count( $pats ) );
