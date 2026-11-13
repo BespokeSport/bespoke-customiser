@@ -1,0 +1,138 @@
+<?php
+/**
+ * BEspoke Sport — too many for one large letter? Then it goes as a Small Parcel.
+ *
+ * Postage is charged by each product's shipping class (Letter, Large Letter,
+ * Small Parcel), whatever the quantity. A large letter can only be 25mm
+ * thick, so one pair of grip socks goes as a large letter but four pairs
+ * don't: order 7873 (12 Nov 2026) sent four pairs to Ireland, charged the
+ * £5.95 large-letter price, and cost £12.05 as a small parcel.
+ *
+ * Each product can say how many fit in one large letter (Product data →
+ * Shipping → "Fits in one large letter"). Every item fills its share of the
+ * envelope (quantity ÷ that number), and when the shares come to more than
+ * one envelope the whole order is priced as one Small Parcel, at the Small
+ * Parcel rates already set in each shipping zone. Products with the box
+ * empty don't count, so they work as before. Variations use the main
+ * product's number.
+ *
+ * The order's shipping line then says "Sent as: Small Parcel", so the
+ * parcel Nick charged for is the one he posts.
+ *
+ * File location: /wp-content/plugins/bespoke-customiser/includes/customiser-postage.php
+ * Included by:   bespoke-customiser.php (main plugin bootstrap)
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/** The Small Parcel shipping class id: by slug (filterable), else by name; 0 = none. */
+function bespoke_postage_small_parcel_class() {
+	static $id = null;
+	if ( null === $id ) {
+		$id   = 0;
+		$slug = (string) apply_filters( 'bespoke_postage_small_parcel_slug', 'shin-pads-bottles-tumblers' );
+		$term = get_term_by( 'slug', $slug, 'product_shipping_class' );
+		if ( ! $term ) {
+			$term = get_term_by( 'name', 'Small Parcel', 'product_shipping_class' );
+		}
+		if ( $term && ! is_wp_error( $term ) ) {
+			$id = (int) $term->term_id;
+		}
+	}
+	return $id;
+}
+
+/** How many of this product fit in one large letter (0 = no limit). */
+function bespoke_postage_per_letter( $product ) {
+	if ( ! $product instanceof WC_Product ) {
+		return 0;
+	}
+	$id = $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
+	return max( 0, (int) get_post_meta( $id, '_bespoke_per_large_letter', true ) );
+}
+
+/**
+ * How full one large letter would be: each item's quantity ÷ how many fit.
+ * 1 is exactly full; more than 1 needs a Small Parcel.
+ *
+ * @param array $contents A shipping package's contents.
+ * @return float
+ */
+function bespoke_postage_fill( array $contents ) {
+	$fill = 0.0;
+	foreach ( $contents as $item ) {
+		$per = isset( $item['data'] ) ? bespoke_postage_per_letter( $item['data'] ) : 0;
+		if ( $per > 0 ) {
+			$fill += max( 0, (int) ( $item['quantity'] ?? 0 ) ) / $per;
+		}
+	}
+	return $fill;
+}
+
+/*
+ * Basket and checkout: an over-full large letter is priced as a Small Parcel.
+ * Only copies of the products in the shipping package change class, so the
+ * basket itself (and the order's items) keep their own.
+ */
+add_filter( 'woocommerce_cart_shipping_packages', function ( $packages ) {
+	$small = bespoke_postage_small_parcel_class();
+	if ( ! $small || ! is_array( $packages ) ) {
+		return $packages;
+	}
+	foreach ( $packages as $key => $package ) {
+		if ( empty( $package['contents'] ) || ! is_array( $package['contents'] ) ) {
+			continue;
+		}
+		$fill = bespoke_postage_fill( $package['contents'] );
+		if ( $fill <= 1.0001 ) {   // three thirds can add up to 0.99999…
+			continue;
+		}
+		foreach ( $package['contents'] as $item_key => $item ) {
+			if ( empty( $item['data'] ) || ! $item['data'] instanceof WC_Product || ! $item['data']->needs_shipping() ) {
+				continue;
+			}
+			$copy = clone $item['data'];
+			$copy->set_shipping_class_id( $small );
+			$packages[ $key ]['contents'][ $item_key ]['data'] = $copy;
+		}
+		// WooCommerce keeps a package's rates until the package changes; this
+		// makes it change when the parcel size does.
+		$packages[ $key ]['bespoke_postage'] = 'small-parcel ' . round( $fill, 3 );
+	}
+	return $packages;
+}, 20 );
+
+/* The order says which parcel the postage paid for. */
+add_action( 'woocommerce_checkout_create_order_shipping_item', function ( $item, $package_key, $package, $order ) {
+	if ( ! empty( $package['bespoke_postage'] ) && is_object( $item ) && method_exists( $item, 'add_meta_data' ) ) {
+		$item->add_meta_data( 'Sent as', 'Small Parcel (too many for one large letter)', true );
+	}
+}, 10, 4 );
+
+/* Product data → Shipping: "Fits in one large letter". */
+add_action( 'woocommerce_product_options_shipping', function () {
+	if ( ! function_exists( 'woocommerce_wp_text_input' ) ) {
+		return;
+	}
+	woocommerce_wp_text_input( [
+		'id'                => '_bespoke_per_large_letter',
+		'label'             => __( 'Fits in one large letter', 'bespoke-customiser' ),
+		'type'              => 'number',
+		'placeholder'       => __( 'No limit', 'bespoke-customiser' ),
+		'custom_attributes' => [ 'min' => '1', 'step' => '1' ],
+		'desc_tip'          => true,
+		'description'       => __( 'How many of this product fit in one large letter. An order with more than that (other products with a number here take their share too) is charged as a Small Parcel. Leave empty for no limit.', 'bespoke-customiser' ),
+	] );
+} );
+
+add_action( 'woocommerce_admin_process_product_object', function ( $product ) {
+	if ( ! isset( $_POST['_bespoke_per_large_letter'] ) ) {   // phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checked its nonce before this runs
+		return;
+	}
+	$n = absint( wp_unslash( $_POST['_bespoke_per_large_letter'] ) );   // phpcs:ignore WordPress.Security.NonceVerification
+	if ( $n > 0 ) {
+		$product->update_meta_data( '_bespoke_per_large_letter', $n );
+	} else {
+		$product->delete_meta_data( '_bespoke_per_large_letter' );
+	}
+} );

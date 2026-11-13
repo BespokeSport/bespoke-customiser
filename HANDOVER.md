@@ -1569,6 +1569,17 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.15 — too many for one large letter is priced as a Small Parcel (13 Nov).** Order 7873 (12 Nov): 4 pairs of
+  grip socks to Ireland, untracked, charged £5.95 (Large Letter class) but posted as a small parcel for £12.05. New
+  includes/customiser-postage.php: Product data → Shipping → "Fits in one large letter" (meta
+  `_bespoke_per_large_letter`, variations use the parent). Each item fills quantity ÷ that number of one envelope;
+  over 1, a `woocommerce_cart_shipping_packages` filter gives COPIES of every product in the package the Small
+  Parcel class (slug shin-pads-bottles-tumblers, filter bespoke_postage_small_parcel_slug, else the name), and sets
+  `bespoke_postage` on the package so its rate hash changes. The basket and order items keep their own class. The
+  order's shipping line gets "Sent as: Small Parcel (too many for one large letter)". Empty box = no limit, as
+  before. It only charges more where a zone method HAS a Small Parcel cost: on 13 Nov both untracked methods
+  (International [9] £5.95, USA [8] £5.45, per class) had none, so shin pads went untracked at the letter price too.
+  Tested on php-wasm with stand-in WooCommerce classes (scratchpad test-postage.mjs).
 - **1.5.14 — fades run down the band itself; Copy buttons for address and club (12 Nov).** Nick said yes to
   making a gradient show the two colours a customer picks. The raster branch of buildLayer() (customiser-
   frontend.php) ran the fade down the whole 1200 picture. Now alphaRuns() reads the design's base picture
