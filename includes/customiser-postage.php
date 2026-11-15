@@ -102,6 +102,45 @@ add_filter( 'woocommerce_cart_shipping_packages', function ( $packages ) {
 	return $packages;
 }, 20 );
 
+/*
+ * Untracked is only offered when it is cheaper than tracked. Royal Mail
+ * charges more for an untracked small parcel to the USA than a tracked one
+ * (Oct 2026: £27.45 against £23.15 at the counter, up to 500g), and World
+ * Zone 2 comes out the same, so a customer would only ever lose by picking
+ * it. Tells them apart by the method names ("Tracked – …", "Standard –
+ * untracked, …").
+ */
+function bespoke_postage_is_untracked( $rate ) {
+	return $rate instanceof WC_Shipping_Rate && false !== stripos( $rate->get_label(), 'untracked' );
+}
+
+function bespoke_postage_is_tracked( $rate ) {
+	return $rate instanceof WC_Shipping_Rate && ! bespoke_postage_is_untracked( $rate )
+		&& false !== stripos( $rate->get_label(), 'tracked' );
+}
+
+add_filter( 'woocommerce_package_rates', function ( $rates, $package ) {
+	if ( ! is_array( $rates ) ) {
+		return $rates;
+	}
+	$tracked = null;
+	foreach ( $rates as $rate ) {
+		if ( bespoke_postage_is_tracked( $rate ) ) {
+			$cost    = (float) $rate->get_cost();
+			$tracked = null === $tracked ? $cost : min( $tracked, $cost );
+		}
+	}
+	if ( null === $tracked ) {
+		return $rates;
+	}
+	foreach ( $rates as $id => $rate ) {
+		if ( bespoke_postage_is_untracked( $rate ) && (float) $rate->get_cost() >= $tracked - 0.001 ) {
+			unset( $rates[ $id ] );
+		}
+	}
+	return $rates;
+}, 20, 2 );
+
 /* The order says which parcel the postage paid for. */
 add_action( 'woocommerce_checkout_create_order_shipping_item', function ( $item, $package_key, $package, $order ) {
 	if ( ! empty( $package['bespoke_postage'] ) && is_object( $item ) && method_exists( $item, 'add_meta_data' ) ) {

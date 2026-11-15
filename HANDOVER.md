@@ -1569,6 +1569,17 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.16 — untracked only when it is cheaper than tracked; postage zones by Royal Mail zone (15 Nov).** Nick
+  wants customers to pay what posting really costs plus a £2–3 margin. Settings changed on live by REST (backup
+  of the old ones: NAS `BEspoke Customiser\shipping-settings-backup-2026-11-15.json`): new zones Europe Zone 1 (#4),
+  Europe Zone 2 (#5), Europe Zone 3 (#6), World Zone 2 (#7, Australia/NZ/Pacific), from Royal Mail's world-zones
+  page; "International Delivery" (#2) is now "Rest of the world (World Zone 1)", last. Every international method
+  is now "per order" with a full price per class (Letter 273, Large Letter 39, Captains 201 = Large Letter, Small
+  Parcel 40, and no-class = Small Parcel), no base cost. Price = Post Office counter price (Oct 2026) + £1.50
+  admin + £2, rounded up to the next .95; letters at 100g, large letters at 250g, small parcels at 500g until
+  products have weights. USA (#3) untouched for now. customiser-postage.php: a woocommerce_package_rates filter
+  hides any rate named "untracked" that costs the same or more than the cheapest "tracked" one (USA and World Zone
+  2 parcels, Europe Zone 2 parcels).
 - **1.5.15 — too many for one large letter is priced as a Small Parcel (13 Nov).** Order 7873 (12 Nov): 4 pairs of
   grip socks to Ireland, untracked, charged £5.95 (Large Letter class) but posted as a small parcel for £12.05. New
   includes/customiser-postage.php: Product data → Shipping → "Fits in one large letter" (meta
