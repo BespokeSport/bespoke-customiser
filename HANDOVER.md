@@ -1569,6 +1569,16 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.17 — "Order summary" box on the order screen (17 Nov).** Nick asked for the order's products and sizes at
+  a glance, just above the products. includes/customiser-order-summary.php adds a meta box (bespoke-order-summary)
+  on wc_get_page_screen_id('shop-order'), moved straight after woocommerce-order-data in $wp_meta_boxes, plus a
+  tiny script that puts it before #woocommerce-order-items if the boxes were rearranged. Columns: Product, Size,
+  Options, Qty; identical lines added together; Total items. Size = the item's visible options whose name has
+  size/width/length/diameter (not thickness), with long bracketed notes cut ("16cm Band (Very Small – …)" → "16cm
+  Band"); without one, the customiser's data.size, except boot stickers (their data.size says 20mm while the
+  option and the heights say 10mm). Options = the other visible options, with the design first (not grip socks or
+  stickers). A variation's name is cut at "<span> - </span>". Tested on php-wasm with real live order lines
+  (scratchpad test-summary.mjs).
 - **1.5.16 — untracked only when it is cheaper than tracked; postage zones by Royal Mail zone (15 Nov).** Nick
   wants customers to pay what posting really costs plus a £2–3 margin. Settings changed on live by REST (backup
   of the old ones: NAS `BEspoke Customiser\shipping-settings-backup-2026-11-15.json`): new zones Europe Zone 1 (#4),
