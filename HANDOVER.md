@@ -1569,6 +1569,12 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.20 — two or more armbands are a Large Letter (18 Nov).** Nick: "2 or more armbands … fall into Large letter
+  due to thickness". A woocommerce_cart_shipping_packages filter at 21 gives copies of the armband items (class 201)
+  the Large Letter class (39) when a package holds 2+ armbands and isn't already a Small Parcel, so the zone's
+  Large Letter price applies and the UK untracked letter no longer fits. One armband keeps class 201. Also 18 Nov
+  on live: grip socks (4777) "Fits in one large letter" 1 → 3 (Nick: up to 3 pairs, then a parcel), so 1 pair +
+  1 armband is a large letter.
 - **1.5.19 — postage from Click & Drop prices; UK untracked letter only for a letter; weights hidden (18 Nov).**
   Nick buys postage on Click & Drop now (Royal Mail online price guide Oct 2026). His rules (18 Nov): customer pays
   the Click & Drop price at 500g + £3, rounded up to .95; Europe gets "launch" prices (+£1) until 31 Mar 2027, then

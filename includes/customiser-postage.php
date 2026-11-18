@@ -19,6 +19,9 @@
  * The order's shipping line then says "Sent as: Small Parcel", so the
  * parcel Nick charged for is the one he posts.
  *
+ * Two or more armbands are priced as a Large Letter (one on its own keeps the
+ * armband price).
+ *
  * Also here: untracked is only offered when it is cheaper than tracked; in
  * the UK the untracked letter is only offered for what fits a letter (one
  * armband, or Letter-class items); and product pages don't show the weight.
@@ -105,6 +108,47 @@ add_filter( 'woocommerce_cart_shipping_packages', function ( $packages ) {
 	}
 	return $packages;
 }, 20 );
+
+/*
+ * Two or more armbands are too thick for an ordinary letter, so they are
+ * priced as a Large Letter (Nick, 18 Nov 2026: "single – normal letter /
+ * multiple – large letter"); one armband on its own keeps the armband
+ * (letter) price. A package already made a Small Parcel is left alone.
+ */
+add_filter( 'woocommerce_cart_shipping_packages', function ( $packages ) {
+	$armband = bespoke_postage_class_id( 'bespoke_postage_armband_slug', 'captains-armbands-shipping' );
+	$large   = bespoke_postage_class_id( 'bespoke_postage_large_letter_slug', 'armbands-sleeves-pennants' );
+	if ( ! $armband || ! $large || ! is_array( $packages ) ) {
+		return $packages;
+	}
+	$is_armband = function ( $item ) use ( $armband ) {
+		return ! empty( $item['data'] ) && $item['data'] instanceof WC_Product && $item['data']->needs_shipping()
+			&& (int) $item['data']->get_shipping_class_id() === $armband;
+	};
+	foreach ( $packages as $key => $package ) {
+		if ( ! empty( $package['bespoke_postage'] ) || empty( $package['contents'] ) || ! is_array( $package['contents'] ) ) {
+			continue;
+		}
+		$count = 0;
+		foreach ( $package['contents'] as $item ) {
+			if ( $is_armband( $item ) ) {
+				$count += max( 0, (int) ( $item['quantity'] ?? 0 ) );
+			}
+		}
+		if ( $count < 2 ) {
+			continue;
+		}
+		foreach ( $package['contents'] as $item_key => $item ) {
+			if ( $is_armband( $item ) ) {
+				$copy = clone $item['data'];
+				$copy->set_shipping_class_id( $large );
+				$packages[ $key ]['contents'][ $item_key ]['data'] = $copy;
+			}
+		}
+		$packages[ $key ]['bespoke_postage_armbands'] = 'large-letter ' . $count;
+	}
+	return $packages;
+}, 21 );
 
 /*
  * Untracked is only offered when it is cheaper than tracked. Royal Mail
