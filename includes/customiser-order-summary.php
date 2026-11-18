@@ -10,7 +10,8 @@
  * Sizes come from the options the customer picked in WooCommerce ("Band
  * Width: 16cm Band", "Size: UK 4-6 (M)"); a product without one (shin pads)
  * uses the size saved by the customiser. Boot stickers keep their own option
- * only: their saved "size" isn't the sticker height.
+ * only: their saved "size" isn't the sticker height. An armband length also
+ * says who it fits, "16cm Band (U6–U8)" (Nick, 18 Nov 2026).
  *
  * File location: /wp-content/plugins/bespoke-customiser/includes/customiser-order-summary.php
  * Included by:   bespoke-customiser.php (main plugin bootstrap)
@@ -35,6 +36,27 @@ function bespoke_summary_tidy( $value ) {
 }
 
 /**
+ * An armband length with who it fits, in Nick's wording for the size buttons
+ * (24 Sep 2026), whatever the product's own option says:
+ * "16cm Band" → "16cm Band (U6–U8)". Anything else is left as it is.
+ */
+function bespoke_summary_band_size( $size ) {
+	$fits = [
+		16 => 'U6–U8',
+		20 => 'U8–U12',
+		24 => 'U11–U15',
+		28 => 'Young Adult / Smaller Build Adult',
+		32 => '“Average” Build Adult',
+		36 => 'Bigger Build Adult',
+	];
+	$size = trim( preg_replace( '/\s*\([^()]*\)$/u', '', (string) $size ) );
+	if ( preg_match( '/^(\d+)\s?cm\b/i', $size, $m ) && isset( $fits[ (int) $m[1] ] ) ) {
+		return $size . ' (' . $fits[ (int) $m[1] ] . ')';
+	}
+	return $size;
+}
+
+/**
  * The summary rows for an order, in item order:
  * [ 'product' => …, 'size' => …, 'options' => …, 'qty' => … ].
  *
@@ -44,6 +66,10 @@ function bespoke_summary_tidy( $value ) {
 function bespoke_order_summary_rows( $order ) {
 	$rows = [];
 	foreach ( $order->get_items( 'line_item' ) as $item ) {
+		$c    = json_decode( (string) $item->get_meta( '_bespoke_customisation' ), true );
+		$type = is_array( $c ) ? (string) ( $c['type'] ?? '' ) : '';
+		$d    = ( is_array( $c ) && isset( $c['data'] ) && is_array( $c['data'] ) ) ? $c['data'] : [];
+
 		$size = [];
 		$opts = [];
 		foreach ( $item->get_formatted_meta_data() as $meta ) {
@@ -51,18 +77,25 @@ function bespoke_order_summary_rows( $order ) {
 			if ( '' === $val ) {
 				continue;
 			}
-			if ( bespoke_summary_is_size_key( $meta->display_key ) ) {
+			$is_size = bespoke_summary_is_size_key( $meta->display_key );
+			// Three armbands call the thickness "Width" (5cm / 8cm) and the length "Length".
+			if ( $is_size && preg_match( '/^[58]\s?cm$/i', $val ) ) {
+				$opts[] = $val . ' Band';
+			} elseif ( $is_size && false !== stripos( $val, 'band' ) ) {
+				$size[] = bespoke_summary_band_size( $val );
+			} elseif ( $is_size ) {
 				$size[] = $val;
 			} else {
 				$opts[] = $val;
 			}
 		}
 
-		$c    = json_decode( (string) $item->get_meta( '_bespoke_customisation' ), true );
-		$type = is_array( $c ) ? (string) ( $c['type'] ?? '' ) : '';
-		$d    = ( is_array( $c ) && isset( $c['data'] ) && is_array( $c['data'] ) ) ? $c['data'] : [];
 		if ( ! $size && ! empty( $d['size'] ) && 'boot_stickers' !== $type ) {
-			$size[] = bespoke_summary_tidy( $d['size'] );
+			$fallback = bespoke_summary_tidy( $d['size'] );
+			if ( 'armbands' === $type && preg_match( '/^\d+\s?cm$/i', $fallback ) ) {
+				$fallback = bespoke_summary_band_size( $fallback . ' Band' );
+			}
+			$size[] = $fallback;
 		}
 		// The design, where it is one to choose (not grip socks or stickers).
 		if ( ! empty( $d['design'] ) && ! in_array( $type, [ 'gripsocks', 'boot_stickers' ], true ) && function_exists( 'bespoke_design_label' ) ) {

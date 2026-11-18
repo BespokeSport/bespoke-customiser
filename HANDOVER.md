@@ -1569,6 +1569,12 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.18 — the order summary's armband sizes say who they fit (18 Nov).** Nick asked for size and age:
+  bespoke_summary_band_size() gives "16cm Band (U6–U8)", "32cm Band (“Average” Build Adult)" … in his size-button
+  wording (16 U6–U8, 20 U8–U12, 24 U11–U15, 28 Young Adult / Smaller Build Adult, 32 “Average” Build Adult, 36
+  Bigger Build Adult), not each product's own bracket. Live wording checked 18 Nov through the Store API: all 29
+  captains armbands (Band Width) and the 3 with Width/Length (4852, 4842, 3549) give the right ages. On those 3,
+  "Width" is the thickness (5cm / 8cm), so it goes to Options as "8cm Band", not Size.
 - **Photoshop script — one badge file per picture (18 Nov, script only, plugin unchanged).** Order 7906 had two
   armbands for two clubs (Relentless, Strike). badgeFiles() named the file "<order> badge.png" and used any file of
   that name already there, so the Strike band got the Relentless badge. badgeFile() now uses a name only if it is
