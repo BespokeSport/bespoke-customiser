@@ -1569,6 +1569,14 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **Photoshop script — one badge file per picture (18 Nov, script only, plugin unchanged).** Order 7906 had two
+  armbands for two clubs (Relentless, Strike). badgeFiles() named the file "<order> badge.png" and used any file of
+  that name already there, so the Strike band got the Relentless badge. badgeFile() now uses a name only if it is
+  free or holds the very same bytes (File.length, then a BINARY read); otherwise "<order> <design> badge.png", then
+  "… badge 2.png". Shin pads use the same code. Also in a Bulk actions run, a second line with the same design and
+  size is no longer skipped as "Already built" by the first one's PSD, and its order .json gets " (2)" instead of
+  overwriting the first (madeThisRun). Tested in the stand-in on 7906's real order files (scratchpad
+  mock-ps-1518.mjs / run-1518.mjs), not yet in real Photoshop.
 - **1.5.17 — "Order summary" box on the order screen (17 Nov).** Nick asked for the order's products and sizes at
   a glance, just above the products. includes/customiser-order-summary.php adds a meta box (bespoke-order-summary)
   on wc_get_page_screen_id('shop-order'), moved straight after woocommerce-order-data in $wp_meta_boxes, plus a

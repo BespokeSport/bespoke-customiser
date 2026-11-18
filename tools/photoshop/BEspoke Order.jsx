@@ -170,6 +170,9 @@ app.bringToFront();
     app.preferences.typeUnits = TypeUnits.POINTS;
     // Photoshop's own error boxes would stop the run; the report says instead.
     app.displayDialogs = DialogModes.NO;
+    // Files this run has made, so a second line of the same order with the
+    // same design and size is saved beside the first, not skipped over it.
+    var madeThisRun = {};
     try {
         for (var i = 0; i < jobs.length; i++) {
             var job = jobs[i];
@@ -181,12 +184,18 @@ app.bringToFront();
                 var folder = job.folder;
                 if (!folder) {
                     folder = clubFolder(ordersRootFor(o.kind), o.club, notes);
-                    writeText(new File(folder.fsName + '/' + safeName(o.order + ' ' + o.club + ' ' + o.design.label + ' ' + sizeText(o)) + '.json'), toJson(o));
+                    var jsonStem = folder.fsName + '/' + safeName(o.order + ' ' + o.club + ' ' + o.design.label + ' ' + sizeText(o));
+                    var jsonFile = new File(jsonStem + '.json');
+                    for (var jn = 2; madeThisRun[jsonFile.fsName]; jn++) jsonFile = new File(jsonStem + ' (' + jn + ').json');
+                    madeThisRun[jsonFile.fsName] = true;
+                    writeText(jsonFile, toJson(o));
                 }
-                if (!job.folder && new File(folder.fsName + '/' + psdStem(o) + '.psd').exists) {
+                var builtFile = new File(folder.fsName + '/' + psdStem(o) + '.psd');
+                if (!job.folder && builtFile.exists && !madeThisRun[builtFile.fsName]) {
                     notes.push('Already built in ' + decodeURI(folder.name) + ', so skipped');
                 } else {
                     saved = o.kind === 'shinpads' ? buildShinPads(o, folder, notes) : build(o, folder, notes);
+                    madeThisRun[builtFile.fsName] = true;
                 }
             } catch (e) {
                 notes.push('Stopped: ' + e.message + (e.line ? ' (script line ' + e.line + ')' : ''));
@@ -1123,32 +1132,62 @@ app.bringToFront();
             var img = order.images[key];
             if (!img.data) { notes.push('The ' + (key === 'club' ? 'club badge' : 'second badge') + ' picture could not be read from the website'); continue; }
             var ext = (String(img.filename).match(/\.[a-z0-9]+$/i) || ['.png'])[0];
-            var stem = order.order + (key === 'club' ? ' badge' : ' second badge');
-            if (order.side === 'inside') {
-                stem = order.order + ' inside' + (key === 'club' ? ' badge' : ' second badge');
-                // The same picture as one on the outside: use that file.
+            var what = key === 'club' ? ' badge' : ' second badge';
+            var side = order.side === 'inside' ? ' inside' : '';
+            if (side) {
+                // The same picture as one on the outside: use that file's name.
                 var outs = order.outsideImages || {};
                 for (var ok in outs) {
                     if (outs.hasOwnProperty(ok) && outs[ok] && outs[ok].data === img.data) {
-                        stem = order.order + (ok === 'club' ? ' badge' : ' second badge');
+                        side = '';
+                        what = ok === 'club' ? ' badge' : ' second badge';
                         ext = (String(outs[ok].filename).match(/\.[a-z0-9]+$/i) || ['.png'])[0];
                     }
                 }
             }
-            var f = new File(folder.fsName + '/' + safeName(stem) + ext);
-            if (!f.exists) {
+            var label = order.design && order.design.label ? ' ' + order.design.label : '';
+            var bytes = base64Decode(img.data);
+            var f = badgeFile(folder, [order.order + side + what, order.order + label + side + what], ext, bytes);
+            if (!f) {
+                f = new File(Folder.temp + '/bespoke-badge-' + order.order + '-' + (order.side || '') + key + ext);
                 f.encoding = 'BINARY';
-                if (!f.open('w')) {
-                    f = new File(Folder.temp + '/bespoke-badge-' + order.order + '-' + (order.side || '') + key + ext);
-                    f.encoding = 'BINARY';
-                    f.open('w');
-                }
-                f.write(base64Decode(img.data));
+                f.open('w');
+                f.write(bytes);
                 f.close();
             }
             files[key] = f;
         }
         return files;
+    }
+    // The first of the names that is free (the picture is saved there) or
+    // already holds this same picture. An order with two armbands for two
+    // clubs had both built with the first club's badge, because the second
+    // found "7906 badge.png" there and used it (Nick, 18 Nov 2026): a
+    // different picture now goes to "7906 Strike badge.png", then
+    // "7906 Strike badge 2.png" … Null if the folder can't be written to.
+    function badgeFile(folder, stems, ext, bytes) {
+        for (var n = 0; n < stems.length + 20; n++) {
+            var stem = n < stems.length ? stems[n] : stems[stems.length - 1] + ' ' + (n - stems.length + 2);
+            var f = new File(folder.fsName + '/' + safeName(stem) + ext);
+            if (f.exists) {
+                if (sameBytes(f, bytes)) return f;
+                continue;
+            }
+            f.encoding = 'BINARY';
+            if (!f.open('w')) return null;
+            f.write(bytes);
+            f.close();
+            return f;
+        }
+        return null;
+    }
+    function sameBytes(f, bytes) {
+        if (f.length !== bytes.length) return false;
+        f.encoding = 'BINARY';
+        if (!f.open('r')) return false;
+        var s = f.read();
+        f.close();
+        return s === bytes;
     }
     // Returns the badge layers it placed.
     function placeBadges(doc, band, group, order, geo, notes, step, folder) {
