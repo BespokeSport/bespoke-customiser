@@ -1569,6 +1569,14 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.21 — Processing and In Progress orders at the top of the Orders list (18 Nov).** Nick asked for them to
+  "always sit at the top". "In Progress" is WooCommerce's on-hold status renamed (reports/orders/totals: on-hold →
+  In Progress); "Thank You Sent" (wc-thank-you-sent) is another custom status. HPOS is off (system_status), so the
+  list is edit.php?post_type=shop_order: includes/customiser-orders-list.php prepends "CASE post_status WHEN
+  'wc-processing' THEN 0 WHEN 'wc-on-hold' THEN 1 ELSE 2 END" to the main query's ORDER BY (posts_clauses, only
+  is_admin + edit.php + shop_order + main query). Same for HPOS through woocommerce_orders_table_query_clauses,
+  flagged by woocommerce_order_list_table_prepare_items_query_args. Any column sort still applies within each group.
+  Tested on php-wasm (scratchpad test-orders-list.mjs); check on live after install.
 - **1.5.20 — two or more armbands are a Large Letter (18 Nov).** Nick: "2 or more armbands … fall into Large letter
   due to thickness". A woocommerce_cart_shipping_packages filter at 21 gives copies of the armband items (class 201)
   the Large Letter class (39) when a package holds 2+ armbands and isn't already a Small Parcel, so the zone's

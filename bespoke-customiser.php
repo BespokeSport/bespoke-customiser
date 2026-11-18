@@ -3,7 +3,7 @@
  * Plugin Name: BEspoke Sport Customiser
  * Plugin URI:  https://bespokesport.uk
  * Description: Custom shin pad configurator for BEspoke Sport. Integrates with WooCommerce to pass full design specifications through to orders.
- * Version:     1.5.20
+ * Version:     1.5.21
  * Author:      BEspoke Sport
  * Text Domain: bespoke-customiser
  * Requires WC: 7.0
@@ -12,7 +12,7 @@
 defined( 'ABSPATH' ) || exit;
 
 // Plugin constants
-define( 'BESPOKE_VERSION',     '1.5.20' );
+define( 'BESPOKE_VERSION',     '1.5.21' );
 define( 'BESPOKE_PLUGIN_DIR',  plugin_dir_path( __FILE__ ) );
 define( 'BESPOKE_PLUGIN_URL',  plugin_dir_url( __FILE__ ) );
 define( 'BESPOKE_UPLOAD_DIR',  wp_upload_dir()['basedir'] . '/bespoke-badges/' );
@@ -67,6 +67,7 @@ add_action( 'plugins_loaded', function() {
         'customiser-duties.php',        // 'Import duties & taxes' fee at checkout for France / USA
         'customiser-postage.php',       // too many for one large letter: priced as a Small Parcel
         'customiser-order-summary.php', // "Order summary" box above the products on the order screen
+        'customiser-orders-list.php',   // Processing and In Progress orders at the top of the Orders list
         'customiser-photoshop.php',     // armband orders: "Download for Photoshop" file for Nick's print script
     ];
 
