@@ -19,6 +19,10 @@
  * The order's shipping line then says "Sent as: Small Parcel", so the
  * parcel Nick charged for is the one he posts.
  *
+ * Also here: untracked is only offered when it is cheaper than tracked; in
+ * the UK the untracked letter is only offered for what fits a letter (one
+ * armband, or Letter-class items); and product pages don't show the weight.
+ *
  * File location: /wp-content/plugins/bespoke-customiser/includes/customiser-postage.php
  * Included by:   bespoke-customiser.php (main plugin bootstrap)
  */
@@ -140,6 +144,74 @@ add_filter( 'woocommerce_package_rates', function ( $rates, $package ) {
 	}
 	return $rates;
 }, 20, 2 );
+
+/*
+ * UK: the untracked 1st Class letter (£3.85) is only for what fits in an
+ * ordinary letter: one armband on its own, or Letter-class items such as
+ * running tags and boot stickers. Anything bigger goes tracked (Nick, 18 Nov
+ * 2026: "single – normal letter / multiple – large letter"; overseas
+ * everything is tracked).
+ */
+
+/** A shipping class id by slug (filterable through $filter); 0 = none. */
+function bespoke_postage_class_id( $filter, $slug ) {
+	static $ids = [];
+	$slug = (string) apply_filters( $filter, $slug );
+	if ( ! isset( $ids[ $slug ] ) ) {
+		$term          = get_term_by( 'slug', $slug, 'product_shipping_class' );
+		$ids[ $slug ]  = ( $term && ! is_wp_error( $term ) ) ? (int) $term->term_id : 0;
+	}
+	return $ids[ $slug ];
+}
+
+/** Does this package fit an ordinary letter? Letter-class items and at most one armband. */
+function bespoke_postage_fits_letter( array $package ) {
+	$letter   = bespoke_postage_class_id( 'bespoke_postage_letter_slug', 'letter' );
+	$armband  = bespoke_postage_class_id( 'bespoke_postage_armband_slug', 'captains-armbands-shipping' );
+	$armbands = 0;
+	$any      = false;
+	foreach ( (array) ( $package['contents'] ?? [] ) as $item ) {
+		$product = $item['data'] ?? null;
+		if ( ! $product instanceof WC_Product ) {
+			return false;
+		}
+		if ( ! $product->needs_shipping() ) {
+			continue;
+		}
+		$any   = true;
+		$class = (int) $product->get_shipping_class_id();
+		if ( $armband && $class === $armband ) {
+			$armbands += max( 0, (int) ( $item['quantity'] ?? 0 ) );
+		} elseif ( ! $letter || $class !== $letter ) {
+			return false;
+		}
+	}
+	return $any && $armbands <= 1;
+}
+
+/** Countries where the untracked letter is offered (filterable). */
+function bespoke_postage_letter_countries() {
+	return (array) apply_filters( 'bespoke_postage_letter_countries', [ 'GB' ] );
+}
+
+add_filter( 'woocommerce_package_rates', function ( $rates, $package ) {
+	if ( ! is_array( $rates ) || ! is_array( $package ) ) {
+		return $rates;
+	}
+	$country = strtoupper( (string) ( $package['destination']['country'] ?? '' ) );
+	if ( ! in_array( $country, bespoke_postage_letter_countries(), true ) || bespoke_postage_fits_letter( $package ) ) {
+		return $rates;
+	}
+	foreach ( $rates as $id => $rate ) {
+		if ( bespoke_postage_is_untracked( $rate ) ) {
+			unset( $rates[ $id ] );
+		}
+	}
+	return $rates;
+}, 21, 2 );
+
+/* Weights are for postage, not for customers (Nick, 18 Nov 2026): no Weight row under "Additional information". */
+add_filter( 'wc_product_enable_dimensions_display', '__return_false' );
 
 /* The order says which parcel the postage paid for. */
 add_action( 'woocommerce_checkout_create_order_shipping_item', function ( $item, $package_key, $package, $order ) {

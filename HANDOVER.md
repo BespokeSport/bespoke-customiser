@@ -1569,6 +1569,19 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.19 — postage from Click & Drop prices; UK untracked letter only for a letter; weights hidden (18 Nov).**
+  Nick buys postage on Click & Drop now (Royal Mail online price guide Oct 2026). His rules (18 Nov): customer pays
+  the Click & Drop price at 500g + £3, rounded up to .95; Europe gets "launch" prices (+£1) until 31 Mar 2027, then
+  review; overseas everything tracked; UK Tracked 48 £4.85 (large letter) / £6.95 (parcel), Tracked 24 £5.85 / £7.95,
+  and an untracked 1st Class letter at £3.85 for one armband (or Letter-class items). Done on live 18 Nov through
+  the REST API (backup: NAS shipping-settings-backup-2026-11-18.json): tracked prices by class (armband = Letter
+  = tracked large letter 100g price; Large Letter at 500g; Small Parcel at 500g by the zone's dearest country);
+  every overseas untracked method switched off (not deleted); Romania moved from Europe Zone 2 to 3 (£15.00 at 500g);
+  all 33 armbands in Large Letter (and their 66 variations, which had their own class) moved to class 201
+  "Captains Armbands Shipping", which costs the same as Large Letter in the UK. Code here: woocommerce_package_rates
+  at 21 removes any "untracked" rate for GB unless bespoke_postage_fits_letter() (Letter-class items and at most
+  one armband); wc_product_enable_dimensions_display false hides Weight under Additional information. The UK
+  methods are changed only once 1.5.19 is installed, or the £3.85 letter would show for every UK basket.
 - **1.5.18 — the order summary's armband sizes say who they fit (18 Nov).** Nick asked for size and age:
   bespoke_summary_band_size() gives "16cm Band (U6–U8)", "32cm Band (“Average” Build Adult)" … in his size-button
   wording (16 U6–U8, 20 U8–U12, 24 U11–U15, 28 Young Adult / Smaller Build Adult, 32 “Average” Build Adult, 36
