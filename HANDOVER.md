@@ -1569,6 +1569,16 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.22 — boot stickers: they grip on first contact and are made to stay on (26 Nov).** Nick tested taking one
+  off a boot: it needed hot water and shaving off with a sharp knife. He wanted a disclaimer on the product page,
+  in his words. The notice above the sticker options (customiser.html, .bcp-boot-surface) now reads: "Boot stickers
+  must go on a smooth, clean surface and will not stick to cloth or suede. They grip on first contact and are made
+  to stay on, so line them up carefully: they can't be moved once applied, and removing one can (if not careful)
+  damage the boot." Also 26 Nov, on live (product 7648 description, through the REST API): a new "Please read
+  before you apply" h2 section between "How to apply your boot stickers" and "Looking after your boot stickers".
+  The live description has hand-added sections that seo-packs/boot-stickers.php doesn't have (How to apply,
+  Looking after, Please read): applying that pack again would wipe them. Competitors checked 22 Nov: Boot DNA
+  (the one direct sticker seller found) has no first-contact or damage warning, only surfaces to avoid.
 - **1.5.21 — Processing and In Progress orders at the top of the Orders list (18 Nov).** Nick asked for them to
   "always sit at the top". "In Progress" is WooCommerce's on-hold status renamed (reports/orders/totals: on-hold →
   In Progress); "Thank You Sent" (wc-thank-you-sent) is another custom status. HPOS is off (system_status), so the
