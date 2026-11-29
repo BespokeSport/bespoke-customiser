@@ -128,6 +128,23 @@ add_action( 'woocommerce_before_calculate_totals', function ( $cart ) {
 	}
 }, 20 );
 
+/*
+ * The basket page's title. Something else on the site adds the variation's
+ * options to the name there ("… – Text + Flag, 10mm"), which would argue with
+ * the Size row when the stickers are mixed; checkout doesn't. So a boot line
+ * with its own sizes is titled with the product's name alone. Added once
+ * everything has loaded, so it runs after that other filter.
+ */
+add_action( 'wp_loaded', function () {
+	add_filter( 'woocommerce_cart_item_name', function ( $name, $line ) {
+		if ( ! bespoke_boot_line( $line ) ) {
+			return $name;
+		}
+		$product = wc_get_product( $line['product_id'] ?? 0 );
+		return $product ? esc_html( $product->get_name() ) : $name;
+	}, PHP_INT_MAX, 2 );
+} );
+
 /* The basket's "Size" row says each sticker's height. */
 add_filter( 'woocommerce_get_item_data', function ( $item_data, $line ) {
 	$boot = bespoke_boot_line( $line );

@@ -1569,6 +1569,13 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.24 — boot stickers: basket title and first price (29 Nov).** After 1.5.23 went live and the 5mm
+  variations were added (7944-7950), a visitor basket of a 5mm name + 10mm flag was right (£15, "Size: Name 5mm ·
+  Flag 10mm", checkout titled with the product name), but the basket PAGE title still read "… – Text + Flag, 10mm":
+  another filter on woocommerce_cart_item_name (not ours, not a Code Snippet; likely Extra Product Options or Astra)
+  appends the variation's options. customiser-boot-sizes.php now adds its own woocommerce_cart_item_name filter on
+  wp_loaded at PHP_INT_MAX for lines with sizes (product name only). Also the buy bar showed the product's lowest
+  price (£5, a 5mm flag) on page open while the ticked name costs £10: bespokeBootChooserInit() now reprices it.
 - **1.5.23 — boot stickers: 5mm, and each sticker picks its own height (29 Nov).** Nick wanted a smaller 5mm option
   (10mm "can be quite big"; he has tested 5mm prints), mix and match: 5mm Name £8, Flag £5, Badge £8, All three
   £19. The sticker menu has a 5mm / 10mm (/ 20mm for flag and badge) switch inside each picked row (S.bootSize; it

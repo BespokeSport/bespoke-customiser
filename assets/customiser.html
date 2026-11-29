@@ -8367,6 +8367,9 @@ function bespokeBootChooserInit(){
   if (window.S && !S.bootPick) S.bootPick = { text: true, flag: false, badge: false };
   bespokeBootTabNames();
   bespokeBootChooserShow();
+  // The buy bar was priced before the name was ticked, so it showed the
+  // product's lowest price (a 5mm flag) instead of the name's.
+  if (typeof bespokeBuyBarPrice === 'function') bespokeBuyBarPrice();
 }
 
 /* ============================================================
