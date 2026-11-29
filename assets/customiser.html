@@ -64,8 +64,12 @@ body.bespoke-customiser-standalone{font-family:"Inter",system-ui,sans-serif;back
 #bespoke-customiser-root .bcp-main-menu{display:block !important;width:100% !important;margin:0 !important;background:transparent !important;border:1.5px solid #5DCAA5 !important;border-radius:10px !important;color:#5DCAA5 !important;padding:12px !important;font-family:"Inter", system-ui, sans-serif !important;font-size:14px !important;font-weight:700 !important;letter-spacing:.06em !important;text-transform:uppercase !important;line-height:1.2 !important;cursor:pointer !important;}
 #bespoke-customiser-root .bcp-main-menu:hover{background:#0A2A20 !important;}
 #bespoke-customiser-root .bcp-main-menu:focus-visible{outline:2px solid #5DCAA5;outline-offset:2px;}
-/* Boot stickers are all made 10mm tall, so there is no size to choose —
+/* Boot sticker heights are chosen in the sticker menu (5 / 10 / 20mm), so
    the badge and text size sliders are put away. See bespokeBootSizes(). */
+#bespoke-customiser-root .bcp-boot-sizes{display:flex !important;flex-wrap:wrap;gap:6px;margin-top:8px;}
+#bespoke-customiser-root .bcp-boot-mm{display:inline-block !important;margin:0 !important;min-width:52px;padding:7px 10px !important;background:transparent !important;border:1.5px solid #3a3a3a !important;border-radius:8px !important;color:#F5F5F0 !important;font-family:"Inter", system-ui, sans-serif !important;font-size:13px !important;font-weight:600 !important;line-height:1.2 !important;letter-spacing:0 !important;text-transform:none !important;cursor:pointer !important;}
+#bespoke-customiser-root .bcp-boot-mm[aria-pressed="true"]{background:#5DCAA5 !important;border-color:#5DCAA5 !important;color:#08312a !important;}
+#bespoke-customiser-root .bcp-boot-mm:focus-visible{outline:2px solid #5DCAA5;outline-offset:2px;}
 .bcp-boot [data-boot-hide]{display:none !important;}
 /* And the other way round: only on boot stickers, and only with something
    to say — see bespokeBootTextSize(). */
@@ -6434,9 +6438,9 @@ function bespokeTagOnShoeTransform(side){
 /* ============================================================
    BOOT STICKERS — SIZES ON THE PREVIEW
    ============================================================
-   Every sticker — text, flag and badge — is made 10mm tall (Nick, 17 Oct
-   2026), so nothing on this product is sized by the customer. The preview
-   draws each one 10mm tall against the boot, from geometry measured off the
+   Each sticker is made at the height picked in the sticker menu: text 5 or
+   10mm, flag and badge 5, 10 or 20mm (Nick, 29 Nov 2026). The preview
+   draws each one that tall against the boot, from geometry measured off the
    product render rather than guessed. Two things make it unusual:
 
    1. The render shows the boot TWICE, from behind and from the side, and
@@ -6508,7 +6512,7 @@ function bespokeBootTextLengthMm(text){
     var ink = (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || m.width);
     if (ink > widest) widest = ink;
   });
-  return widest / cap * BESPOKE_BOOT_STICKER_MM;
+  return widest / cap * bespokeBootMm('text');
 }
 
 /**
@@ -6525,7 +6529,7 @@ function bespokeBootTextSize(){
     // Only a font change gets here — typing stops at the limit.
     msg = bespokeT('Your sticker would be about %dmm long. The longest we make is %dmm, so try fewer letters or a narrower font.', mm, BESPOKE_BOOT_MAX_MM);
   } else if (mm) {
-    msg = bespokeT('Your sticker will be about %dmm long and %dmm tall.', mm, BESPOKE_BOOT_STICKER_MM);
+    msg = bespokeT('Your sticker will be about %dmm long and %dmm tall.', mm, bespokeBootMm('text'));
     if (_bespokeBootRefused && _bespokeBootRefused === S.nameFontFamily) {
       msg += ' ' + bespokeT('That would take it past %dmm, the longest a sticker can be.', BESPOKE_BOOT_MAX_MM);
     } else if (mm > BESPOKE_BOOT_ROOM_MM) {
@@ -6574,11 +6578,11 @@ var _bespokeBootRefused = '';
   };
 })();
 
-/** The badge and text sizes that make a sticker 10mm tall, in canvas units. */
+/** The badge and text sizes for the heights chosen, in canvas units. */
 function bespokeBootSizes(){
   return {
-    badgeSize: Math.round(bespokeBootBadgeFlagMm() * BESPOKE_BOOT_ZONES.heel.unitsPerMm),
-    nameSize:  Math.round(BESPOKE_BOOT_STICKER_MM * BESPOKE_BOOT_ZONES.side.unitsPerMm / BESPOKE_BOOT_CAP_RATIO)
+    badgeSize: Math.round(bespokeBootMm('badge') * BESPOKE_BOOT_ZONES.heel.unitsPerMm),
+    nameSize:  Math.round(bespokeBootMm('text') * BESPOKE_BOOT_ZONES.side.unitsPerMm / BESPOKE_BOOT_CAP_RATIO)
   };
 }
 
@@ -6653,7 +6657,7 @@ function bespokeImageArt(url){
 /** How wide the badge sticker comes out, in mm, at 10mm tall. 0 with none. */
 function bespokeBootBadgeWidthMm(){
   if (!window.S || !S.badgeURL) return 0;
-  return bespokeBootBadgeFlagMm() * bespokeImageArt(S.badgeURL).aspect;
+  return bespokeBootMm('badge') * bespokeImageArt(S.badgeURL).aspect;
 }
 
 /**
@@ -6668,9 +6672,9 @@ function bespokeBootBadgeSize(){
   var mm = (bespokeBaseType() === 'boot_stickers') ? Math.round(bespokeBootBadgeWidthMm()) : 0;
   var msg = '';
   if (mm > BESPOKE_BOOT_MAX_MM) {
-    msg = bespokeT('At %dmm tall your badge would be about %dmm wide. The widest we make is %dmm, so upload a squarer version.', bespokeBootBadgeFlagMm(), mm, BESPOKE_BOOT_MAX_MM);
+    msg = bespokeT('At %dmm tall your badge would be about %dmm wide. The widest we make is %dmm, so upload a squarer version.', bespokeBootMm('badge'), mm, BESPOKE_BOOT_MAX_MM);
   } else if (mm) {
-    msg = bespokeT('Your badge sticker will be about %dmm wide and %dmm tall.', mm, bespokeBootBadgeFlagMm());
+    msg = bespokeT('Your badge sticker will be about %dmm wide and %dmm tall.', mm, bespokeBootMm('badge'));
   }
   if (el.textContent !== msg) el.textContent = msg;
 }
@@ -8090,7 +8094,7 @@ var BG_VARIANT_LABELS = {
 // a fallback only: once the product has its variations, the live ones are
 // read from window.BespokeConfig and these are never seen.
 var BOOT_PICKS = [
-  { key: 'text',  title: 'Name, initials or number', sub: 'One line, 10mm tall, up to 90mm long',       fallback: 10 },
+  { key: 'text',  title: 'Name, initials or number', sub: 'One line, up to 90mm long',                  fallback: 10 },
   { key: 'flag',  title: 'Country flag',             sub: 'Pick one, or tell us what you need',         fallback: 7  },
   { key: 'badge', title: 'Your club badge',          sub: 'Upload it, in full colour',                  fallback: 10 },
   { key: 'all',   title: 'All three',                sub: 'Text, flag and badge together',              fallback: 22 }
@@ -8118,18 +8122,24 @@ function bespokeBootSetKey(picks){
   if (picks && picks.text)  out.push('text');
   return out.join('+');
 }
-/* The 20mm upgrade (Nick, 17 Oct 2026): the badge and the flag made 20mm
-   tall instead of 10mm, £1 more a sticker; the text stays 10mm. On the
-   product it's a second attribute, Size: 10mm | 20mm, so every set has a
-   price at each size — read from the words in the name, as the set is. A
-   name that says nothing about size is 10mm. bespoke_boot_size_of() does
-   the same reading on the server. */
+/* Sticker heights (Nick, 29 Nov 2026): each sticker picks its own — 5mm or
+   10mm, and the flag and badge 20mm too. On the product every set has a
+   price at 10mm, at 5mm (every sticker 5mm) and, with a flag or badge, at
+   20mm (those 20mm, the text 10mm), read from the words in the variation
+   names. A mix costs the 10mm price plus, for each sticker at another
+   height, its share of that difference, so any mix adds up.
+   bespoke_boot_price() does the same on the server, which is what is
+   charged. */
+var BESPOKE_BOOT_SMALL_MM = 5;
 var BESPOKE_BOOT_LARGE_MM = 20;
-// What the upgrade adds for each sticker made bigger, when the product has
-// no 20mm prices to read.
-var BESPOKE_BOOT_LARGE_EACH = 1;
+// Per sticker, only when the product has no prices to read.
+var BESPOKE_BOOT_SMALL_EACH = -2, BESPOKE_BOOT_LARGE_EACH = 1;
+var BESPOKE_BOOT_KINDS = ['text', 'flag', 'badge'];
 function bespokeBootSizeOf(label){
-  return /\b20\s*mm\b|\blarge\b|\bbigger\b/i.test(String(label || '')) ? BESPOKE_BOOT_LARGE_MM : BESPOKE_BOOT_STICKER_MM;
+  var s = String(label || '');
+  if (/\b20\s*mm\b|\blarge\b|\bbigger\b/i.test(s)) return BESPOKE_BOOT_LARGE_MM;
+  if (/\b5\s*mm\b/i.test(s)) return BESPOKE_BOOT_SMALL_MM;
+  return BESPOKE_BOOT_STICKER_MM;
 }
 function bespokeBootVariationLabel(v){
   var attrs = (v && v.attributes) || {};
@@ -8145,34 +8155,59 @@ function bespokeBootVariation(setKey, mm){
   }
   return null;
 }
-/** The upgrade applies: chosen, with a badge or a flag in the set. */
-function bespokeBootLarge(){
-  var p = bespokeBootPicked();
-  return !!(window.S && S.bootLarge && (p.badge || p.flag));
-}
-/** How tall the badge and the flag are made, in mm. */
-function bespokeBootBadgeFlagMm(){
-  return bespokeBootLarge() ? BESPOKE_BOOT_LARGE_MM : BESPOKE_BOOT_STICKER_MM;
-}
-/** Offered when the product has 20mm prices to charge — or no variations
- *  yet, so the menu can be seen as it will be. */
-function bespokeBootLargeOffered(){
+/** The heights a sticker can be: 5mm only when the product sells it (or has
+ *  no variations yet), 20mm for the flag and badge only. */
+function bespokeBootHeightsFor(kind){
   var v = (window.BespokeConfig && BespokeConfig.variations) || [];
-  if (!v.length) return true;
-  return v.some(function(x){ return bespokeBootSizeOf(bespokeBootVariationLabel(x)) === BESPOKE_BOOT_LARGE_MM; });
+  var sold = function(mm){
+    return !v.length || v.some(function(x){ return bespokeBootSizeOf(bespokeBootVariationLabel(x)) === mm; });
+  };
+  var out = [];
+  if (sold(BESPOKE_BOOT_SMALL_MM)) out.push(BESPOKE_BOOT_SMALL_MM);
+  out.push(BESPOKE_BOOT_STICKER_MM);
+  if (kind !== 'text' && sold(BESPOKE_BOOT_LARGE_MM)) out.push(BESPOKE_BOOT_LARGE_MM);
+  return out;
 }
-/** What the upgrade adds to the set picked: its 20mm price less its 10mm. */
-function bespokeBootLargeExtra(){
-  var p = bespokeBootPicked(), key = bespokeBootSetKey(p);
-  var big = bespokeBootVariation(key, BESPOKE_BOOT_LARGE_MM), std = bespokeBootVariation(key, BESPOKE_BOOT_STICKER_MM);
-  if (big && std) return (parseFloat(big.price) || 0) - (parseFloat(std.price) || 0);
-  return BESPOKE_BOOT_LARGE_EACH * ((p.badge ? 1 : 0) + (p.flag ? 1 : 0));
+/** How tall a sticker is made, in mm: 10 unless changed. A design saved
+ *  before 29 Nov 2026 has S.bootLarge (20mm flag and badge) instead. */
+function bespokeBootMm(kind){
+  var mm = window.S && S.bootSize && S.bootSize[kind];
+  if (!mm && window.S && S.bootLarge && kind !== 'text') mm = BESPOKE_BOOT_LARGE_MM;
+  return bespokeBootHeightsFor(kind).indexOf(mm) !== -1 ? mm : BESPOKE_BOOT_STICKER_MM;
 }
-function bespokeBootPrice(key){
-  var hit = bespokeBootVariation(key === 'all' ? 'badge+flag+text' : key);
-  if (hit) return parseFloat(hit.price) || 0;
+/** What this set costs with each sticker at its chosen height. */
+function bespokeBootSetPrice(picks){
+  var key = bespokeBootSetKey(picks);
+  if (!key) return 0;
+  var picked = BESPOKE_BOOT_KINDS.filter(function(k){ return picks[k]; });
+  var priceAt = function(mm){
+    var hit = bespokeBootVariation(key, mm);
+    return hit ? (parseFloat(hit.price) || 0) : null;
+  };
+  var base = priceAt(BESPOKE_BOOT_STICKER_MM);
+  if (base === null) {
+    base = picked.length === 3 ? bespokeBootFallback('all')
+         : picked.reduce(function(t, k){ return t + bespokeBootFallback(k); }, 0);
+  }
+  var total = base;
+  var share = function(mm, among, each){
+    var n = among.filter(function(k){ return bespokeBootMm(k) === mm; }).length;
+    if (!n) return;
+    var at = priceAt(mm);
+    total += n * (at === null ? each : (at - base) / among.length);
+  };
+  share(BESPOKE_BOOT_SMALL_MM, picked, BESPOKE_BOOT_SMALL_EACH);
+  share(BESPOKE_BOOT_LARGE_MM, picked.filter(function(k){ return k !== 'text'; }), BESPOKE_BOOT_LARGE_EACH);
+  return Math.round(total * 100) / 100;
+}
+function bespokeBootFallback(key){
   for (var j = 0; j < BOOT_PICKS.length; j++) if (BOOT_PICKS[j].key === key) return BOOT_PICKS[j].fallback;
   return 0;
+}
+/** One sticker's own price (or all three), at the heights chosen. */
+function bespokeBootPrice(key){
+  var all = key === 'all';
+  return bespokeBootSetPrice({ text: all || key === 'text', flag: all || key === 'flag', badge: all || key === 'badge' });
 }
 
 function bespokeBootPicked(){
@@ -8187,18 +8222,7 @@ function bespokeBootAll(){
 }
 
 function bespokeBootTotal(){
-  // The exact set's own price, when the product has one for it.
-  var key = bespokeBootSetKey(bespokeBootPicked());
-  if (!key) return 0;
-  var hit = bespokeBootVariation(key, bespokeBootBadgeFlagMm());
-  if (hit) return parseFloat(hit.price) || 0;
-  var up = bespokeBootLarge() ? bespokeBootLargeExtra() : 0;
-  if (bespokeBootAll()) return bespokeBootPrice('all') + up;
-  var p = bespokeBootPicked(), t = up;
-  if (p.text)  t += bespokeBootPrice('text');
-  if (p.flag)  t += bespokeBootPrice('flag');
-  if (p.badge) t += bespokeBootPrice('badge');
-  return t;
+  return bespokeBootSetPrice(bespokeBootPicked());
 }
 
 /**
@@ -8215,7 +8239,7 @@ function bespokeBootMissing(){
     return { step: 0, message: bespokeT('Upload your club badge, or untick the badge sticker.') };
   }
   if (p.badge && bespokeBootBadgeWidthMm() > BESPOKE_BOOT_MAX_MM) {
-    return { step: 0, message: bespokeT('Your badge would be wider than %dmm at %dmm tall. Upload a squarer version, or untick the badge sticker.', BESPOKE_BOOT_MAX_MM, bespokeBootBadgeFlagMm()) };
+    return { step: 0, message: bespokeT('Your badge would be wider than %dmm at %dmm tall. Upload a squarer version, or untick the badge sticker.', BESPOKE_BOOT_MAX_MM, bespokeBootMm('badge')) };
   }
   if (p.text && !String((window.S && (S.nameL || S.nameR)) || '').trim()) {
     return { step: 1, message: bespokeT('Add the text for your name sticker, or untick it.') };
@@ -8230,26 +8254,27 @@ function bespokeBootMissing(){
   return null;
 }
 
-/** One row of the sticker menu: a tick box, what it is, and its price. */
-function bespokeBootChooserRow(onclick, on, title, sub, price){
+/** One row of the sticker menu: a tick box, what it is, its price and, once
+ *  picked, its height switch. */
+function bespokeBootChooserRow(onclick, on, title, sub, price, sizes){
   return '<div onclick="' + onclick + '" style="display:flex;align-items:flex-start;gap:10px;background:#1c1c1c;border:1px solid ' + (on ? '#5DCAA5' : '#2c2c2c') + ';border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer;">' +
     '<span style="width:20px;height:20px;border-radius:5px;flex:none;margin-top:1px;border:1.5px solid ' + (on ? '#5DCAA5' : '#4a4a4a') + ';background:' + (on ? '#5DCAA5' : 'transparent') + ';"></span>' +
     '<span><span style="color:#F5F5F0;font-size:14px;">' + title + '</span>' +
-    '<span style="display:block;font-size:12px;color:#8a8a85;margin-top:2px;">' + sub + '</span></span>' +
+    '<span style="display:block;font-size:12px;color:#8a8a85;margin-top:2px;">' + sub + '</span>' + (sizes || '') + '</span>' +
     '<span style="margin-left:auto;font-size:13px;color:#8a8a85;white-space:nowrap;">' + price + '</span></div>';
 }
 
-/** The 20mm upgrade, under the stickers it applies to: shown once a badge
- *  or a flag is picked, and only when the product can charge for it. */
-function bespokeBootLargeRow(){
-  var p = bespokeBootPicked();
-  if (!(p.badge || p.flag) || !bespokeBootLargeOffered()) return '';
-  var title = (p.badge && p.flag) ? bespokeT('Make my badge and flag %dmm tall', BESPOKE_BOOT_LARGE_MM)
-            : p.badge ? bespokeT('Make my badge %dmm tall', BESPOKE_BOOT_LARGE_MM)
-            : bespokeT('Make my flag %dmm tall', BESPOKE_BOOT_LARGE_MM);
-  return '<div style="font-size:11px;letter-spacing:.1em;color:#8a8a85;margin:14px 0 10px;text-transform:uppercase;">' + bespokeT('Size') + '</div>' +
-    bespokeBootChooserRow('bespokeBootLargeToggle()', !!(window.S && S.bootLarge), title,
-      bespokeT('Instead of the standard %dmm', BESPOKE_BOOT_STICKER_MM), '+£' + bespokeBootLargeExtra());
+/** The height switch inside a picked sticker's row. A tap on it doesn't
+ *  untick the sticker. */
+function bespokeBootSizeSwitch(kind){
+  var heights = bespokeBootHeightsFor(kind);
+  if (heights.length < 2) return '';
+  var now = bespokeBootMm(kind);
+  return '<span class="bcp-boot-sizes" role="group" aria-label="' + bespokeT('Size') + '">' +
+    heights.map(function(mm){
+      return '<button type="button" class="bcp-boot-mm" aria-pressed="' + (mm === now) + '" ' +
+        'onclick="event.stopPropagation();bespokeBootSetMm(\'' + kind + '\',' + mm + ')">' + mm + 'mm</button>';
+    }).join('') + '</span>';
 }
 
 function bespokeBootChooserRender(){
@@ -8258,18 +8283,18 @@ function bespokeBootChooserRender(){
   var p = bespokeBootPicked(), all = bespokeBootAll();
   host.innerHTML = BOOT_PICKS.map(function(it){
     var on = (it.key === 'all') ? all : !!p[it.key];
-    return bespokeBootChooserRow('bespokeBootPick(\'' + it.key + '\')', on, it.title, it.sub, '£' + bespokeBootPrice(it.key));
-  }).join('') + bespokeBootLargeRow();
+    var sizes = (on && it.key !== 'all') ? bespokeBootSizeSwitch(it.key) : '';
+    return bespokeBootChooserRow('bespokeBootPick(\'' + it.key + '\')', on, it.title, it.sub, '£' + bespokeBootPrice(it.key), sizes);
+  }).join('');
   var total = bespokeBootTotal();
   var tEl = document.getElementById('boot-chooser-total');
   var sEl = document.getElementById('boot-chooser-save');
   var nEl = document.getElementById('boot-chooser-next');
   if (tEl) tEl.innerHTML = total ? ('£' + total) : '&mdash;';
   if (sEl) {
-    // The singles at the same size, so the upgrade doesn't eat the saving.
-    var apart = bespokeBootPrice('text') + bespokeBootPrice('flag') + bespokeBootPrice('badge') +
-                (bespokeBootLarge() ? bespokeBootLargeExtra() : 0);
-    sEl.textContent = (all && apart > total) ? ('save £' + (apart - total)) : '';
+    // The singles at the same heights, so the saving is the real one.
+    var apart = bespokeBootPrice('text') + bespokeBootPrice('flag') + bespokeBootPrice('badge');
+    sEl.textContent = (all && apart > total) ? ('save £' + Math.round((apart - total) * 100) / 100) : '';
   }
   if (nEl) {
     var ready = total > 0;
@@ -8293,10 +8318,12 @@ function bespokeBootPick(key){
   if (typeof bespokeBuyBarPrice === 'function') bespokeBuyBarPrice();
 }
 
-/** The 20mm upgrade on or off. The preview follows on Next, with the steps. */
-function bespokeBootLargeToggle(){
+/** A sticker's height changed. The preview follows on Next, with the steps. */
+function bespokeBootSetMm(kind, mm){
   if (!window.S) return;
-  S.bootLarge = !S.bootLarge;
+  S.bootSize = { text: bespokeBootMm('text'), flag: bespokeBootMm('flag'), badge: bespokeBootMm('badge') };
+  S.bootSize[kind] = mm;
+  S.bootLarge = false;   // S.bootSize says it all now
   bespokeBootChooserRender();
   if (typeof bespokeBuyBarPrice === 'function') bespokeBuyBarPrice();
 }
@@ -9027,7 +9054,7 @@ function applyBootStickerOverlay(stepId){
   // bespokeBootFlagUrl): a round flag is as wide as it is tall, a
   // rectangle 1.6 times as wide.
   var round = bespokeBootFlagStocked(st.country, st.shape) ? (st.shape === 'round') : (st.shape !== 'round');
-  var h = Math.round(bespokeBootBadgeFlagMm() * BESPOKE_BOOT_ZONES.heel.unitsPerMm);
+  var h = Math.round(bespokeBootMm('flag') * BESPOKE_BOOT_ZONES.heel.unitsPerMm);
   var w = round ? h : Math.round(h * BESPOKE_BOOT_FLAG_RATIO);
   var rot = (S.rot && S.rot.flag) || 0;
 
@@ -9936,15 +9963,14 @@ function _bespokeCommitAddToCart(cfg, btn, insideFace) {
 
     // Boot stickers: the set and the flag. The server reads the set from
     // these picks and charges that set's variation, so the price is never
-    // taken from the page — and it records the size itself, every sticker
-    // being made 10mm tall.
+    // taken from the page, whatever the heights chosen.
     if (typeof bespokeBaseType === 'function' && bespokeBaseType() === 'boot_stickers') {
       var _bp = bespokeBootPicked();
       var _bf = bespokeBootFlagState();
       formData.append('bespoke_boot', JSON.stringify({
         picks: { text: !!_bp.text, flag: !!_bp.flag, badge: !!_bp.badge },
-        // The 20mm upgrade — the server charges the set's 20mm variation.
-        large: bespokeBootLarge(),
+        // Each sticker's height; the server prices them from the variations.
+        sizes: { text: bespokeBootMm('text'), flag: bespokeBootMm('flag'), badge: bespokeBootMm('badge') },
         flag: {
           country: _bf.country || '',
           shape:   _bf.shape || 'round',

@@ -802,10 +802,13 @@ function bespoke_read_basket_state() {
 if ( ! defined( 'BESPOKE_BOOT_STICKER_MM' ) ) {
     define( 'BESPOKE_BOOT_STICKER_MM', 10 );
 }
-// The 20mm upgrade: the badge and the flag made this tall instead, for £1
-// more a sticker (Nick, 17 Oct 2026). The text stays 10mm.
+// The other heights: 5mm for any sticker (Nick, 29 Nov 2026), and 20mm for
+// the badge and the flag (17 Oct 2026). See customiser-boot-sizes.php.
 if ( ! defined( 'BESPOKE_BOOT_LARGE_MM' ) ) {
     define( 'BESPOKE_BOOT_LARGE_MM', 20 );
+}
+if ( ! defined( 'BESPOKE_BOOT_SMALL_MM' ) ) {
+    define( 'BESPOKE_BOOT_SMALL_MM', 5 );
 }
 
 /**
@@ -850,7 +853,19 @@ function bespoke_parse_boot() {
         }
     }
     $keys  = array_keys( array_filter( $picks ) );
-    $large = ! empty( $raw['large'] ) && ( $picks['badge'] || $picks['flag'] );
+    // Each sticker's height: text 5 or 10mm, flag and badge 5, 10 or 20mm.
+    // An older page sends only "large" (20mm flag and badge).
+    $asked = ( isset( $raw['sizes'] ) && is_array( $raw['sizes'] ) ) ? $raw['sizes'] : [];
+    $sizes = [];
+    foreach ( [ 'text', 'flag', 'badge' ] as $kind ) {
+        $mm = (int) ( $asked[ $kind ] ?? 0 );
+        if ( ! $mm && ! empty( $raw['large'] ) && 'text' !== $kind ) {
+            $mm = BESPOKE_BOOT_LARGE_MM;
+        }
+        $allowed        = 'text' === $kind ? [ BESPOKE_BOOT_SMALL_MM, BESPOKE_BOOT_STICKER_MM ] : [ BESPOKE_BOOT_SMALL_MM, BESPOKE_BOOT_STICKER_MM, BESPOKE_BOOT_LARGE_MM ];
+        $sizes[ $kind ] = in_array( $mm, $allowed, true ) ? $mm : BESPOKE_BOOT_STICKER_MM;
+    }
+    $large = ( $picks['badge'] && BESPOKE_BOOT_LARGE_MM === $sizes['badge'] ) || ( $picks['flag'] && BESPOKE_BOOT_LARGE_MM === $sizes['flag'] );
     return [
         'picks'          => $picks,
         'set'            => bespoke_boot_set_label( $keys ),
@@ -861,14 +876,14 @@ function bespoke_parse_boot() {
             'request' => sanitize_textarea_field( mb_substr( (string) ( $f['request'] ?? '' ), 0, 200 ) ),
             'url'     => $flag_url,
         ],
-        // The text — and every sticker, before the 20mm upgrade. Orders from
-        // before 17 Oct 2026 carry text_height_mm / badge_width_mm instead —
-        // see the order screen.
-        'height_mm'       => BESPOKE_BOOT_STICKER_MM,
-        // The 20mm upgrade, only with a badge or a flag in the set.
+        // The text's height. Orders from before 17 Oct 2026 carry
+        // text_height_mm / badge_width_mm instead — see the order screen.
+        'height_mm'       => $sizes['text'],
+        'sizes'           => $sizes,
+        // Is a badge or flag in the set at 20mm.
         'large'           => $large,
-        'badge_height_mm' => $large ? BESPOKE_BOOT_LARGE_MM : BESPOKE_BOOT_STICKER_MM,
-        'flag_height_mm'  => $large ? BESPOKE_BOOT_LARGE_MM : BESPOKE_BOOT_STICKER_MM,
+        'badge_height_mm' => $sizes['badge'],
+        'flag_height_mm'  => $sizes['flag'],
     ];
 }
 
@@ -902,14 +917,15 @@ function bespoke_boot_set_label( $keys ) {
 }
 
 /**
- * How tall a variation's badge and flag are, from its name: 20 when it says
- * 20mm (or large, or bigger), otherwise 10 — a name that says nothing about
- * size included. The same reading the customiser does (bespokeBootSizeOf).
+ * A variation's sticker height, from its name: 20 when it says 20mm (or
+ * large, or bigger), 5 when it says 5mm, otherwise 10 — a name that says
+ * nothing about size included. As the customiser reads it (bespokeBootSizeOf).
  */
 function bespoke_boot_size_of( $label ) {
-    return preg_match( '/\b20\s*mm\b|\blarge\b|\bbigger\b/i', (string) $label )
-        ? BESPOKE_BOOT_LARGE_MM
-        : BESPOKE_BOOT_STICKER_MM;
+    if ( preg_match( '/\b20\s*mm\b|\blarge\b|\bbigger\b/i', (string) $label ) ) {
+        return BESPOKE_BOOT_LARGE_MM;
+    }
+    return preg_match( '/\b5\s*mm\b/i', (string) $label ) ? BESPOKE_BOOT_SMALL_MM : BESPOKE_BOOT_STICKER_MM;
 }
 
 /**
@@ -1477,12 +1493,17 @@ function bespoke_handle_add_to_cart() {
             wp_send_json_error( 'Choose at least one sticker.' );
         }
         if ( $product->is_type( 'variable' ) ) {
-            $boot_mm    = ! empty( $boot['large'] ) ? BESPOKE_BOOT_LARGE_MM : BESPOKE_BOOT_STICKER_MM;
+            $boot_sizes = (array) ( $boot['sizes'] ?? [] );
+            $boot_mm    = bespoke_boot_variation_mm( $boot_keys, $boot_sizes );
             $boot_match = bespoke_boot_match_variation( $product, $boot_keys, $boot_mm );
+            // Every size picked needs a price (see customiser-boot-sizes.php).
+            if ( $boot_match && null === bespoke_boot_price( $product, $boot_keys, $boot_sizes ) ) {
+                $boot_match = null;
+            }
             if ( ! $boot_match ) {
                 wp_send_json_error(
                     'There is no variation for "' . esc_html( bespoke_boot_set_label( $boot_keys ) ) . '" at ' . $boot_mm . 'mm. ' .
-                    'Boot stickers need one variation for each set (Text, Flag, Badge, Text + Flag, Text + Badge, Flag + Badge and All three) at each size, 10mm and 20mm.'
+                    'Boot stickers need one variation for each set (Text, Flag, Badge, Text + Flag, Text + Badge, Flag + Badge and All three) at 10mm and at 5mm, and each set with a flag or badge at 20mm.'
                 );
             }
             $variation_id    = $boot_match['id'];

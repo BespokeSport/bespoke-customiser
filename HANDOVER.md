@@ -1569,6 +1569,17 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.23 — boot stickers: 5mm, and each sticker picks its own height (29 Nov).** Nick wanted a smaller 5mm option
+  (10mm "can be quite big"; he has tested 5mm prints), mix and match: 5mm Name £8, Flag £5, Badge £8, All three
+  £19. The sticker menu has a 5mm / 10mm (/ 20mm for flag and badge) switch inside each picked row (S.bootSize; it
+  replaces the 20mm tick box, and old saved designs' S.bootLarge still reads as 20mm). Prices come from variations:
+  each set at 10mm, at 5mm (all 5mm) and, with flag/badge, at 20mm (those 20, text 10); a mix = 10mm price + each
+  changed sticker's share of the difference (bespokeBootSetPrice() and bespoke_boot_price(), same rule). New
+  includes/customiser-boot-sizes.php recalculates the price in woocommerce_before_calculate_totals, sets the line's
+  name to the product's, and shows/saves "Size: Name 5mm · Badge 10mm" (basket and order line meta "size").
+  The 5mm variations are added on live AFTER 1.5.23 is installed: older code reads "5mm" as 10mm and would sell
+  at the 5mm price. 5mm only appears once those variations exist. Tested: harness (18 price mixes, preview, payload)
+  and php-wasm (scratchpad test-boot5.mjs).
 - **1.5.22 — boot stickers: they grip on first contact and are made to stay on (26 Nov).** Nick tested taking one
   off a boot: it needed hot water and shaving off with a sharp knife. He wanted a disclaimer on the product page,
   in his words. The notice above the sticker options (customiser.html, .bcp-boot-surface) now reads: "Boot stickers
