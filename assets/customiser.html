@@ -8284,7 +8284,7 @@ function bespokeBootChooserRender(){
   host.innerHTML = BOOT_PICKS.map(function(it){
     var on = (it.key === 'all') ? all : !!p[it.key];
     var sizes = (on && it.key !== 'all') ? bespokeBootSizeSwitch(it.key) : '';
-    return bespokeBootChooserRow('bespokeBootPick(\'' + it.key + '\')', on, it.title, it.sub, '£' + bespokeBootPrice(it.key), sizes);
+    return bespokeBootChooserRow('bespokeBootPick(\'' + it.key + '\')', on, bespokeT(it.title), bespokeT(it.sub), '£' + bespokeBootPrice(it.key), sizes);
   }).join('');
   var total = bespokeBootTotal();
   var tEl = document.getElementById('boot-chooser-total');
@@ -8294,11 +8294,11 @@ function bespokeBootChooserRender(){
   if (sEl) {
     // The singles at the same heights, so the saving is the real one.
     var apart = bespokeBootPrice('text') + bespokeBootPrice('flag') + bespokeBootPrice('badge');
-    sEl.textContent = (all && apart > total) ? ('save £' + Math.round((apart - total) * 100) / 100) : '';
+    sEl.textContent = (all && apart > total) ? bespokeT('save £%s', Math.round((apart - total) * 100) / 100) : '';
   }
   if (nEl) {
     var ready = total > 0;
-    nEl.textContent = ready ? 'Next' : 'Pick at least one';
+    nEl.textContent = ready ? bespokeT('Next') : bespokeT('Pick at least one');
     nEl.style.background = ready ? '#5DCAA5' : '#2c2c2c';
     nEl.style.color      = ready ? '#08312a' : '#8a8a85';
     nEl.style.cursor     = ready ? 'pointer' : 'not-allowed';
@@ -8358,8 +8358,8 @@ function bespokeBootChooserNext(){
  */
 function bespokeBootTabNames(){
   if (bespokeBaseType() !== 'boot_stickers') return;
-  var t1 = document.getElementById('lbl-1'); if (t1) t1.textContent = 'Text';
-  var t2 = document.getElementById('lbl-2'); if (t2) t2.textContent = 'Flag';
+  var t1 = document.getElementById('lbl-1'); if (t1) t1.textContent = bespokeT('Text');
+  var t2 = document.getElementById('lbl-2'); if (t2) t2.textContent = bespokeT('Flag');
 }
 
 function bespokeBootChooserInit(){
@@ -8539,15 +8539,16 @@ function bespokeBootFlagSync(){
   var note = document.getElementById('boot-flag-shape-note');
   if (note) {
     if (!st.country) {
-      note.textContent = 'Every flag can be made in either shape.';
+      note.textContent = bespokeT('Every flag can be made in either shape.');
     } else if (bespokeBootFlagStocked(st.country, st.shape)) {
       note.textContent = '';
     } else {
       // Orderable, just not on the shelf. Say what the picture is showing so
       // nobody thinks the shape silently changed on them.
-      note.textContent = 'We make this one to order, so allow a couple of extra days. The picture shows the '
-        + (st.shape === 'round' ? 'rectangle' : 'round') + ' version — yours will be '
-        + (st.shape === 'round' ? 'round' : 'rectangular') + '.';
+      // Whole sentences, so each language can word them its own way.
+      note.textContent = (st.shape === 'round')
+        ? bespokeT('We make this one to order, so allow a couple of extra days. The picture shows the rectangle version — yours will be round.')
+        : bespokeT('We make this one to order, so allow a couple of extra days. The picture shows the round version — yours will be rectangular.');
     }
   }
   var sel = document.getElementById('boot-flag-country');
@@ -8578,11 +8579,11 @@ function bespokeBootFlagInit(){
       parent.appendChild(o);
     };
     var g1 = document.createElement('optgroup');
-    g1.label = 'Home nations';
+    g1.label = bespokeT('Home nations');
     home.forEach(function(c){ if (BOOT_FLAGS[c]) add(g1, c); });
     if (g1.children.length) sel.appendChild(g1);
     var g2 = document.createElement('optgroup');
-    g2.label = 'Everywhere else';
+    g2.label = bespokeT('Everywhere else');
     Object.keys(BOOT_FLAGS).sort().forEach(function(c){
       if (home.indexOf(c) === -1) add(g2, c);
     });

@@ -327,6 +327,42 @@ function bespoke_customiser_ui_strings_all() {
 			=> __( 'At %dmm tall your badge would be about %dmm wide. The widest we make is %dmm, so upload a squarer version.', 'bespoke-customiser' ),
 		'Your badge would be wider than %dmm at %dmm tall. Upload a squarer version, or untick the badge sticker.'
 			=> __( 'Your badge would be wider than %dmm at %dmm tall. Upload a squarer version, or untick the badge sticker.', 'bespoke-customiser' ),
+
+		// ── Boot stickers: the sticker menu ("what do you want on your boots") ──
+		// On screen only: the order is built from the picks, not these words.
+		'Name, initials or number'
+			=> __( 'Name, initials or number', 'bespoke-customiser' ),
+		'One line, up to 90mm long'
+			=> __( 'One line, up to 90mm long', 'bespoke-customiser' ),
+		'Country flag'
+			=> __( 'Country flag', 'bespoke-customiser' ),
+		'Pick one, or tell us what you need'
+			=> __( 'Pick one, or tell us what you need', 'bespoke-customiser' ),
+		'Upload it, in full colour'
+			=> __( 'Upload it, in full colour', 'bespoke-customiser' ),
+		'All three'
+			=> __( 'All three', 'bespoke-customiser' ),
+		'Text, flag and badge together'
+			=> __( 'Text, flag and badge together', 'bespoke-customiser' ),
+		'save £%s'
+			=> __( 'save £%s', 'bespoke-customiser' ),
+		'Next'
+			=> __( 'Next', 'bespoke-customiser' ),
+		'Pick at least one'
+			=> __( 'Pick at least one', 'bespoke-customiser' ),
+
+		// ── Boot stickers: the flag step ──────────────────────────────────
+		// The country names stay English: they go on the order as they are.
+		'Every flag can be made in either shape.'
+			=> __( 'Every flag can be made in either shape.', 'bespoke-customiser' ),
+		'We make this one to order, so allow a couple of extra days. The picture shows the rectangle version — yours will be round.'
+			=> __( 'We make this one to order, so allow a couple of extra days. The picture shows the rectangle version — yours will be round.', 'bespoke-customiser' ),
+		'We make this one to order, so allow a couple of extra days. The picture shows the round version — yours will be rectangular.'
+			=> __( 'We make this one to order, so allow a couple of extra days. The picture shows the round version — yours will be rectangular.', 'bespoke-customiser' ),
+		'Home nations'
+			=> __( 'Home nations', 'bespoke-customiser' ),
+		'Everywhere else'
+			=> __( 'Everywhere else', 'bespoke-customiser' ),
 	];
 
 	return $strings;
@@ -518,6 +554,12 @@ function bespoke_customiser_skip_dynamic_translation( $selectors ) {
 			'#sum-badge',
 			'.font-preview',
 			'.font-name',
+			// Boot stickers (1.5.25): the sticker menu, its total line and
+			// button, and the flag shape note, all through bespokeT().
+			'#boot-chooser-opts',
+			'#boot-chooser-save',
+			'#boot-chooser-next',
+			'#boot-flag-shape-note',
 			// The product page photo strip (1.5.8). Its script copies the
 			// photos and moves the row every frame; the copies have no text
 			// (alt=""), and the real photos' alt text is translated with the

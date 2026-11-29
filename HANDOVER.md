@@ -1569,6 +1569,14 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.25 — boot sticker menu in every language (29 Nov).** The sticker menu ("Name, initials or number",
+  "One line, up to 90mm long", "save £x", Next / "Pick at least one"), the Text / Flag step names, the flag shape
+  notes and the country list's two group names were written by the script in English, so every language showed
+  English (Nick: translate them). They now go through bespokeT(), with keys in customiser-i18n.php, and the menu
+  ids are on the dynamic-translation skip list. Country names stay English (they go on the order as they are).
+  After install: open each language's boot sticker page so the gettext rows appear, then save hand wording.
+  Same day, on live: free UK sticker delivery (method 23) now from £16 (was £15), and Code Snippet 28's notice
+  says "£16 or more" (Nick: "£16 maybe?"); the method title "over £15" still holds, all prices being whole pounds.
 - **1.5.24 — boot stickers: basket title and first price (29 Nov).** After 1.5.23 went live and the 5mm
   variations were added (7944-7950), a visitor basket of a 5mm name + 10mm flag was right (£15, "Size: Name 5mm ·
   Flag 10mm", checkout titled with the product name), but the basket PAGE title still read "… – Text + Flag, 10mm":
