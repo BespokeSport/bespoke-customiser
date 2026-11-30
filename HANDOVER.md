@@ -1569,6 +1569,14 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.26 — Orders list "Items" column (30 Nov).** Nick checks orders on his phone and wanted what each order is
+  without opening it. customiser-orders-list.php adds an "Items" column after Total (classic screen and HPOS), one
+  short line per Order summary row (bespoke_order_summary_rows, so it matches the order screen box):
+  "3× Captains Armband — 16cm Band (U6–U8) · Strike · 8cm Band"; "Personalised" dropped, options cut at 70
+  characters, more than three lines = two plus a "+ N more" <details>. 12px type. On phones (≤782px) WordPress
+  hides extra columns; this one is forced to show full width under the Total line, its data-colname label hidden.
+  32ch wide on a computer (needs !important: another rule held it at 110px). Hideable in Screen Options. Layout
+  tried on the live list in a 390px iframe and at 1480px before building; php-wasm scratchpad test-1526.mjs.
 - **1.5.25 — boot sticker menu in every language (29 Nov).** The sticker menu ("Name, initials or number",
   "One line, up to 90mm long", "save £x", Next / "Pick at least one"), the Text / Flag step names, the flag shape
   notes and the country list's two group names were written by the script in English, so every language showed

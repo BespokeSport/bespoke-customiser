@@ -63,3 +63,102 @@ add_filter( 'woocommerce_orders_table_query_clauses', function ( $clauses, $quer
 	$clauses['orderby'] = $first . ( ! empty( $clauses['orderby'] ) ? ', ' . $clauses['orderby'] : '' );
 	return $clauses;
 }, 10, 3 );
+
+/*
+ * "Items": what each order is, without opening it (Nick, 30 Nov 2026, checking
+ * orders on his phone). The same lines as the order screen's Order summary box
+ * (bespoke_order_summary_rows), one short line each: "3× Captains Armband —
+ * 16cm Band (U6–U8) · Strike · 8cm Band". On a computer it is a column after
+ * Total; on a phone it sits under the Total line, in smaller type. Orders with
+ * more than three lines show two and fold the rest into "+ N more". The column
+ * can be hidden under Screen Options like any other.
+ */
+
+/** Put "Items" straight after "Total". */
+function bespoke_orders_list_add_items_column( $columns ) {
+	$out = [];
+	foreach ( (array) $columns as $key => $label ) {
+		$out[ $key ] = $label;
+		if ( 'order_total' === $key ) {
+			$out['bespoke_items'] = __( 'Items', 'bespoke-customiser' );
+		}
+	}
+	if ( ! isset( $out['bespoke_items'] ) ) {
+		$out['bespoke_items'] = __( 'Items', 'bespoke-customiser' );
+	}
+	return $out;
+}
+add_filter( 'manage_edit-shop_order_columns', 'bespoke_orders_list_add_items_column', 20 );
+add_filter( 'manage_woocommerce_page_wc-orders_columns', 'bespoke_orders_list_add_items_column', 20 );
+
+/** The list for one order: short lines, the fourth onwards folded away. */
+function bespoke_orders_list_items_html( $order ) {
+	if ( ! $order instanceof WC_Order || ! function_exists( 'bespoke_order_summary_rows' ) ) {
+		return '';
+	}
+	$rows = bespoke_order_summary_rows( $order );
+	if ( ! $rows ) {
+		return '<span class="bsp-items-none">—</span>';
+	}
+	$line = function ( $r ) {
+		// Nearly every product is "Personalised …"; the word only makes lines longer here.
+		$name = preg_replace( '/^Personalised\s+/i', '', (string) $r['product'] );
+		$opts = (string) $r['options'];
+		if ( function_exists( 'mb_strlen' ) && mb_strlen( $opts ) > 70 ) {
+			$opts = rtrim( mb_substr( $opts, 0, 68 ) ) . '…';
+		}
+		return '<li><span class="q">' . (int) $r['qty'] . '×</span> ' . esc_html( $name )
+			. ( '' !== (string) $r['size'] ? ' — <span class="s">' . esc_html( $r['size'] ) . '</span>' : '' )
+			. ( '' !== $opts ? ' <span class="o">· ' . esc_html( $opts ) . '</span>' : '' )
+			. '</li>';
+	};
+	if ( count( $rows ) <= 3 ) {
+		return '<ul class="bsp-items">' . implode( '', array_map( $line, $rows ) ) . '</ul>';
+	}
+	$shown = array_slice( $rows, 0, 2 );
+	$rest  = array_slice( $rows, 2 );
+	return '<ul class="bsp-items">' . implode( '', array_map( $line, $shown ) ) . '</ul>'
+		. '<details class="bsp-more"><summary>' . esc_html( sprintf( '+ %d more', count( $rest ) ) ) . '</summary>'
+		. '<ul class="bsp-items">' . implode( '', array_map( $line, $rest ) ) . '</ul></details>';
+}
+
+/* Classic orders screen: the column gets the order's ID. */
+add_action( 'manage_shop_order_posts_custom_column', function ( $column, $post_id ) {
+	if ( 'bespoke_items' === $column ) {
+		echo bespoke_orders_list_items_html( wc_get_order( $post_id ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped above.
+	}
+}, 20, 2 );
+
+/* Newer orders screen (HPOS): the column gets the order. */
+add_action( 'manage_woocommerce_page_wc-orders_custom_column', function ( $column, $order ) {
+	if ( 'bespoke_items' === $column ) {
+		echo bespoke_orders_list_items_html( $order instanceof WC_Order ? $order : wc_get_order( $order ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped above.
+	}
+}, 20, 2 );
+
+/* Its look, on the orders list only. WordPress hides extra columns on phones; this one stays, full width. */
+add_action( 'admin_head', function () {
+	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( ! $screen || ! in_array( $screen->id, [ 'edit-shop_order', 'woocommerce_page_wc-orders' ], true ) ) {
+		return;
+	}
+	?>
+<style id="bespoke-orders-items">
+.bsp-items{margin:0;padding:0;list-style:none;font-size:12px;line-height:1.35;color:#3c434a;}
+.bsp-items li{margin:0 0 3px;}
+.bsp-items .q{display:inline-block;min-width:22px;font-weight:700;color:#1d2327;}
+.bsp-items .s{font-weight:600;color:#1d2327;}
+.bsp-items .o{color:#787c82;}
+.bsp-more summary{cursor:pointer;color:#2271b1;font-size:12px;margin-top:2px;}
+.bsp-items-none{color:#a7aaad;}
+@media screen and (min-width:783px){
+	.post-type-shop_order .wp-list-table .column-bespoke_items,
+	.woocommerce_page_wc-orders .wp-list-table .column-bespoke_items{width:32ch !important;}
+}
+@media screen and (max-width:782px){
+	.wp-list-table tr:not(.inline-edit-row):not(.no-items) td.column-bespoke_items{display:block !important;padding:2px 12px 12px 12px !important;}
+	.wp-list-table tr:not(.inline-edit-row):not(.no-items) td.column-bespoke_items::before{display:none !important;}
+}
+</style>
+	<?php
+} );
