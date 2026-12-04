@@ -1569,6 +1569,13 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.29 — armband badges bend round the band; banner centred, no icon (4 Dec).** Nick on 1.5.28: "SO much more
+  accurate", but one scale per badge looked squashed, not in perspective. bespokeWrapStrips() draws each lower
+  badge as 24 upright strips clipped from the same picture, each placed by bespokeBandWrapAt() at its own spot,
+  so the side toward the middle is wider, the far side narrower, and the top/bottom follow the band. The
+  band-mirror copy stays as the drag target (hit area, outline, handles) with its picture hidden; strips have
+  no pointer events and are rebuilt by fastDragTransform (badge keys) and after fastPinchSize('badge'). A
+  rotated badge keeps the plain copy. Banner: icon removed, text centred (Nick).
 - **1.5.28 — armband lower band = the flat band wrapped; banner louder (4 Dec).** Nick on 1.5.27: dip near the
   middle not deep enough, and badges should sit like the design does (the red between badge and black). The
   old mirror used one 1.222 scale about the centre, which put the lower badges ~25–40 units too far in (the right

@@ -37,8 +37,7 @@ body.bespoke-customiser-standalone{font-family:"Inter",system-ui,sans-serif;back
 /* Above every product's customiser: the preview is a guide, not the print
    file (Nick, 4 Dec 2026). Same mint panel as the boot sticker notice. */
 /* 1.5.28: bigger, and a slow mint glow so it isn't skimmed past (Nick). */
-.bcp-visual-note{display:flex;gap:12px;align-items:center;margin:0 0 18px;padding:16px 20px;border:1.5px solid #5DCAA5;border-radius:12px;background:#0A2A20;color:#D3F1E6;font-size:16px;line-height:1.45;animation:bcpNoteGlow 2.8s ease-in-out infinite;}
-.bcp-visual-note svg{flex:none;width:24px;height:24px;}
+.bcp-visual-note{display:flex;gap:12px;align-items:center;justify-content:center;text-align:center;margin:0 0 18px;padding:16px 20px;border:1.5px solid #5DCAA5;border-radius:12px;background:#0A2A20;color:#D3F1E6;font-size:16px;line-height:1.45;animation:bcpNoteGlow 2.8s ease-in-out infinite;}
 .bcp-visual-note strong{color:#FFFFFF;font-weight:700;}
 @keyframes bcpNoteGlow{0%,100%{box-shadow:0 0 0 0 rgba(93,202,165,0);}50%{box-shadow:0 0 26px 4px rgba(93,202,165,.55);}}
 @media (max-width:767px){.bcp-visual-note{font-size:14px;padding:12px 14px;gap:10px;}}
@@ -1001,7 +1000,6 @@ body.bespoke-customiser-standalone{font-family:"Inter",system-ui,sans-serif;back
      shows while the customiser is still loading. Plain page text, so
      TranslatePress translates it with the page. -->
 <div class="bcp-visual-note" role="note">
-  <svg width="24" height="24" viewBox="0 0 20 20" fill="none" stroke="#5DCAA5" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6h.01" stroke-linecap="round"/></svg>
   <!-- Two whole sentences, each its own element, so TranslatePress gets two
        full sentences to translate rather than fragments around a bold word. -->
   <span><strong>The BEspoke customiser is for design and visual purposes only.</strong> <span>We tidy up and recreate ALL designs before we make them.</span></span>
@@ -3425,6 +3423,8 @@ function updatePreview(stepId) {
           _clone.setAttribute('data-drag-scale', String(_pl.drag));
           _wrap.appendChild(_clone);
           bl.appendChild(_wrap);
+          // Armbands: the badge drawn bending round the band.
+          if (_mirCfg.wrap && _key.indexOf('badge') === 0) bespokeWrapStrips(bl, _key, _mirCfg);
         });
       }
     }
@@ -4721,6 +4721,7 @@ function fastDragTransform(key){
       if (pl) wrap.setAttribute('transform', pl.tf);
     }
   }
+  if (mirCfg && mirCfg.wrap && key.indexOf('badge') === 0) bespokeWrapStripsRefresh([key]);
 }
 
 /**
@@ -4730,6 +4731,10 @@ function fastDragTransform(key){
  * A full syncAll runs on touchend to settle.
  */
 function fastPinchSize(kind){
+  try { return _fastPinchSize(kind); }
+  finally { if (kind === 'badge') bespokeWrapStripsRefresh(['badgeL', 'badgeR']); }
+}
+function _fastPinchSize(kind){
   // A text box ('tb3') is patched on its own — a prefix match would also
   // catch 'tb30'-style ids.
   var isTb  = kind.indexOf('tb') === 0;
@@ -7070,6 +7075,92 @@ function bespokeMirrorPlace(cfg, key){
     tf: 'translate(' + (mp.x - s * def.x) + ',' + (mp.y - s * def.y) + ') scale(' + s + ')',
     drag: 1 / s
   };
+}
+/**
+ * A badge on the wrapped lower band (armbands), drawn bending round it.
+ *
+ * One scale for the whole badge made it look squashed (Nick, 4 Dec 2026):
+ * a real badge round a band is wide on the side nearest the middle, narrow
+ * on the side curving away, and its top and bottom follow the band. So the
+ * badge is drawn as thin upright strips, each clipped from the same picture
+ * and placed by bespokeBandWrapAt() at its own spot on the band.
+ *
+ * The copy made by the band-mirror code stays as the thing the customer
+ * drags (its hit area, outline and handles); only its picture is hidden
+ * while the strips show it. A rotated badge keeps that plain copy instead.
+ * Strips take no pointer events, so they can be rebuilt mid-drag.
+ */
+var BESPOKE_WRAP_STRIPS = 24;
+function bespokeWrapStrips(layer, key, cfg){
+  if (!layer || !key || !cfg || !cfg.wrap) return;
+  var ns = 'http://www.w3.org/2000/svg';
+  Array.prototype.slice.call(layer.querySelectorAll('.bcp-wrap-strips')).forEach(function(n){
+    if (n.getAttribute('data-key') === key) n.parentNode.removeChild(n);
+  });
+  var kids = Array.prototype.slice.call(layer.children);
+  var wrapper = null, flat = null;
+  kids.forEach(function(n){
+    if (!n.classList) return;
+    if (n.classList.contains('bcp-band-mirror') && n.firstElementChild && n.firstElementChild.getAttribute('data-drag') === key) wrapper = n;
+    if (n.classList.contains('draggable') && n.getAttribute('data-drag') === key) flat = n;
+  });
+  if (!wrapper) return;
+  var copyImg = wrapper.querySelector('image');
+  if (copyImg) copyImg.removeAttribute('visibility');
+  var img = flat && flat.querySelector('image');
+  var p   = window.S && S.pos && S.pos[key];
+  if (!img || !p || (S.rot && S.rot[key])) return;
+  var ix = parseFloat(img.getAttribute('x')), iy = parseFloat(img.getAttribute('y'));
+  var iw = parseFloat(img.getAttribute('width')), ih = parseFloat(img.getAttribute('height'));
+  if (!(iw > 0 && ih > 0)) return;
+  var href = img.getAttribute('href');
+  var par  = img.getAttribute('preserveAspectRatio') || 'xMidYMid meet';
+  var n    = BESPOKE_WRAP_STRIPS;
+  var x0   = p.x + ix, y0 = p.y + iy;
+  var g    = document.createElementNS(ns, 'g');
+  g.setAttribute('class', 'bcp-wrap-strips');
+  g.setAttribute('data-key', key);
+  g.setAttribute('pointer-events', 'none');
+  var defs = document.createElementNS(ns, 'defs');
+  g.appendChild(defs);
+  for (var i = 0; i < n; i++) {
+    var xa = x0 + i * iw / n, xb = xa + iw / n, xc = (xa + xb) / 2;
+    var m  = bespokeBandWrapAt(cfg.wrap, xc, p.y);
+    var id = 'bcpws-' + (layer.id || 'l') + '-' + key + '-' + i;
+    // Each strip a hair wider than its share, so no seams show between them.
+    var cp = document.createElementNS(ns, 'clipPath');
+    cp.setAttribute('id', id);
+    var r  = document.createElementNS(ns, 'rect');
+    r.setAttribute('x', (xa - 0.6).toFixed(2));
+    r.setAttribute('y', (y0 - 2).toFixed(2));
+    r.setAttribute('width', (xb - xa + 1.2).toFixed(2));
+    r.setAttribute('height', (ih + 4).toFixed(2));
+    cp.appendChild(r);
+    defs.appendChild(cp);
+    var sg = document.createElementNS(ns, 'g');
+    sg.setAttribute('transform', 'translate(' + (m.x - m.sx * xc).toFixed(2) + ',' + (m.y - m.sy * p.y).toFixed(2) +
+      ') scale(' + m.sx.toFixed(4) + ',' + m.sy.toFixed(4) + ')');
+    var cg = document.createElementNS(ns, 'g');
+    cg.setAttribute('clip-path', 'url(#' + id + ')');
+    var im = document.createElementNS(ns, 'image');
+    im.setAttribute('href', href);
+    im.setAttribute('x', x0); im.setAttribute('y', y0);
+    im.setAttribute('width', iw); im.setAttribute('height', ih);
+    im.setAttribute('preserveAspectRatio', par);
+    cg.appendChild(im);
+    sg.appendChild(cg);
+    g.appendChild(sg);
+  }
+  layer.insertBefore(g, wrapper);
+  if (copyImg) copyImg.setAttribute('visibility', 'hidden');
+}
+/** The strips again for one badge (or both), wherever the preview shows them. */
+function bespokeWrapStripsRefresh(keys){
+  var cfg = (typeof bespokeBandMirror === 'function') ? bespokeBandMirror() : null;
+  if (!cfg || !cfg.wrap) return;
+  Array.prototype.forEach.call(document.querySelectorAll('[id^="badge-layer-"]'), function(layer){
+    keys.forEach(function(k){ bespokeWrapStrips(layer, k, cfg); });
+  });
 }
 function applyZoneConfig(){
   // Hide the "Same on both pads" toggles whenever the text is 1-zone.
