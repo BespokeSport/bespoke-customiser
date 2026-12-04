@@ -36,9 +36,13 @@ body.bespoke-customiser-standalone{font-family:"Inter",system-ui,sans-serif;back
 .bcp-boot-surface u{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:2px;}
 /* Above every product's customiser: the preview is a guide, not the print
    file (Nick, 4 Dec 2026). Same mint panel as the boot sticker notice. */
-.bcp-visual-note{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:10px 16px;border:1px solid rgba(93,202,165,.45);border-radius:10px;background:#0A2A20;color:#BFEBDD;font-size:13px;line-height:1.45;}
-.bcp-visual-note svg{flex:none;}
-.bcp-visual-note strong{color:#F5F5F0;font-weight:700;}
+/* 1.5.28: bigger, and a slow mint glow so it isn't skimmed past (Nick). */
+.bcp-visual-note{display:flex;gap:12px;align-items:center;margin:0 0 18px;padding:16px 20px;border:1.5px solid #5DCAA5;border-radius:12px;background:#0A2A20;color:#D3F1E6;font-size:16px;line-height:1.45;animation:bcpNoteGlow 2.8s ease-in-out infinite;}
+.bcp-visual-note svg{flex:none;width:24px;height:24px;}
+.bcp-visual-note strong{color:#FFFFFF;font-weight:700;}
+@keyframes bcpNoteGlow{0%,100%{box-shadow:0 0 0 0 rgba(93,202,165,0);}50%{box-shadow:0 0 26px 4px rgba(93,202,165,.55);}}
+@media (max-width:767px){.bcp-visual-note{font-size:14px;padding:12px 14px;gap:10px;}}
+@media (prefers-reduced-motion:reduce){.bcp-visual-note{animation:none;box-shadow:0 0 14px 2px rgba(93,202,165,.35);}}
 /* The copyright notice before a badge upload — see bespokeBadgeNotice().
    It's added to the end of the page, outside the customiser, so it's named
    by its id, with !important where the theme styles buttons. The dark
@@ -997,8 +1001,10 @@ body.bespoke-customiser-standalone{font-family:"Inter",system-ui,sans-serif;back
      shows while the customiser is still loading. Plain page text, so
      TranslatePress translates it with the page. -->
 <div class="bcp-visual-note" role="note">
-  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#5DCAA5" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6h.01" stroke-linecap="round"/></svg>
-  <span>The BEspoke customiser is for design and visual purposes only. We tidy up and recreate <strong>ALL</strong> designs before we make them.</span>
+  <svg width="24" height="24" viewBox="0 0 20 20" fill="none" stroke="#5DCAA5" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6h.01" stroke-linecap="round"/></svg>
+  <!-- Two whole sentences, each its own element, so TranslatePress gets two
+       full sentences to translate rather than fragments around a bold word. -->
+  <span><strong>The BEspoke customiser is for design and visual purposes only.</strong> <span>We tidy up and recreate ALL designs before we make them.</span></span>
 </div>
 <div class="frame bcp-preinit">
   <div class="bcp-loading">Loading your designer…</div>
@@ -3405,21 +3411,18 @@ function updatePreview(stepId) {
       // their finger exactly. Offset is back-solved from the configured
       // mirror_pos so the mirror lands at the right spot at default.
       var _mirCfg = bespokeBandMirror();
-      if (_mirCfg && _mirCfg.positions) {
-        var _mScale = _mirCfg.scale || 1;
-        var _inv    = String(1 / _mScale);
+      if (_mirCfg && (_mirCfg.positions || _mirCfg.wrap)) {
         Array.prototype.forEach.call(bl.querySelectorAll('.draggable'), function(node){
           var _key = node.getAttribute('data-drag');
-          // mirror_visible = parent_translate + scale × flat_pos
-          // ⇒ parent_translate = mirror_pos − scale × flat_default,
-          // plus the band's curve (see bespokeMirrorTransform).
-          var _tf = bespokeMirrorTransform(_mirCfg, _key);
-          if (!_tf) return;
+          // mirror_visible = parent_translate + scale × flat_pos — see
+          // bespokeMirrorPlace for how each product works those out.
+          var _pl = bespokeMirrorPlace(_mirCfg, _key);
+          if (!_pl) return;
           var _wrap = document.createElementNS(ns, 'g');
-          _wrap.setAttribute('transform', _tf);
+          _wrap.setAttribute('transform', _pl.tf);
           _wrap.setAttribute('class', 'bcp-band-mirror');
           var _clone = node.cloneNode(true);
-          _clone.setAttribute('data-drag-scale', _inv);
+          _clone.setAttribute('data-drag-scale', String(_pl.drag));
           _wrap.appendChild(_clone);
           bl.appendChild(_wrap);
         });
@@ -3692,20 +3695,18 @@ function updatePreview(stepId) {
     // Same outer-scale architecture as the badge layer — see that
     // comment block for the rationale.
     var _mirCfgT = bespokeBandMirror();
-    if (_mirCfgT && _mirCfgT.positions) {
-      var _mScaleT = _mirCfgT.scale || 1;
-      var _invT    = String(1 / _mScaleT);
+    if (_mirCfgT && (_mirCfgT.positions || _mirCfgT.wrap)) {
       Array.prototype.forEach.call(tl.querySelectorAll('.draggable'), function(node){
         var _key = node.getAttribute('data-drag');
         // Text boxes have no mirror position of their own: they ride on the
         // main text's, so they sit in the same place relative to the "C".
-        var _tf  = bespokeMirrorTransform(_mirCfgT, _key);
-        if (!_tf) return;
+        var _pl  = bespokeMirrorPlace(_mirCfgT, _key);
+        if (!_pl) return;
         var _wrap = document.createElementNS(ns, 'g');
-        _wrap.setAttribute('transform', _tf);
+        _wrap.setAttribute('transform', _pl.tf);
         _wrap.setAttribute('class', 'bcp-band-mirror');
         var _clone = node.cloneNode(true);
-        _clone.setAttribute('data-drag-scale', _invT);
+        _clone.setAttribute('data-drag-scale', String(_pl.drag));
         _wrap.appendChild(_clone);
         tl.appendChild(_wrap);
       });
@@ -3747,7 +3748,7 @@ function setupDrag(svg, stepId) {
       pinchStart=null, pinchStartSize=null, pinchKey=null;
   // Stage 3B resize handle state.
   var resizing=null, resizeCorner=null, resizeStart=null,
-      resizeStartSize=0, resizeIsMirror=false;
+      resizeStartSize=0, resizeIsMirror=false, resizeMirrorScale=1;
   // Stage 3C rotate handle state.
   var rotating=null, rotateCenterScreen=null, rotateStartAngle=0,
       rotateStartFingerAngle=0;
@@ -3797,6 +3798,10 @@ function setupDrag(svg, stepId) {
     resizeCorner    = el.getAttribute('data-corner');
     resizeStart     = pt;
     resizeIsMirror  = !!el.closest('.bcp-band-mirror');
+    // How much bigger the copy being pulled is drawn than the flat one: a
+    // wrapped armband copy has its own scale for where it sits on the band.
+    var _rdr = resizeIsMirror ? el.closest('.draggable') : null;
+    resizeMirrorScale = _rdr ? 1 / readDragScale(_rdr) : 1;
     if      (resizing.indexOf('badge') === 0) resizeStartSize = S.badgeSize;
     else if (resizing.indexOf('name')  === 0) resizeStartSize = S.nameSize;
     else if (resizing.indexOf('num')   === 0) resizeStartSize = S.numSize;
@@ -3808,10 +3813,7 @@ function setupDrag(svg, stepId) {
     var sx = (resizeCorner === 'ne' || resizeCorner === 'se') ? 1 : -1;
     var sy = (resizeCorner === 'sw' || resizeCorner === 'se') ? 1 : -1;
     var eff = sx * dx + sy * dy;
-    if (resizeIsMirror) {
-      var bm = (typeof bespokeBandMirror === 'function') ? bespokeBandMirror() : null;
-      if (bm && bm.scale) eff = eff / bm.scale;
-    }
+    if (resizeIsMirror && resizeMirrorScale > 0) eff = eff / resizeMirrorScale;
     var newSize = resizeStartSize + eff;
     if (resizing.indexOf('badge') === 0) {
       S.badgeSize = Math.max(50, Math.min(500, Math.round(newSize)));
@@ -4709,13 +4711,14 @@ function fastDragTransform(key){
     var t = 'translate(' + tx + ',' + ty + ')';
     if (rot) t += ' rotate(' + rot + ')';
     nodes[i].setAttribute('transform', t);
-    // A lower-band copy follows the band's curve as it moves sideways, so
-    // its wrapper moves too, not just the copy inside it.
+    // A copy on the wrapped lower band moves round the band as it moves
+    // sideways (down toward the middle, narrower toward the sides), so its
+    // wrapper is placed again too, not just the copy inside it.
     var wrap = nodes[i].parentNode;
     if (wrap && wrap.classList && wrap.classList.contains('bcp-band-mirror')) {
       if (mirCfg === null) mirCfg = (typeof bespokeBandMirror === 'function' && bespokeBandMirror()) || false;
-      var wt = mirCfg && mirCfg.curve ? bespokeMirrorTransform(mirCfg, key) : null;
-      if (wt) wrap.setAttribute('transform', wt);
+      var pl = (mirCfg && mirCfg.wrap) ? bespokeMirrorPlace(mirCfg, key) : null;
+      if (pl) wrap.setAttribute('transform', pl.tf);
     }
   }
 }
@@ -6948,49 +6951,45 @@ function bespokeZoneCount(){
 }
 // Some products show their design twice in the preview: a flat unrolled
 // view AND a 3D-wrapped view. The 3D view is a mirror — same badge /
-// text / colours as the flat — rendered inside per-badge SVG groups
-// each with their own translate + uniform scale transform. Editing on
-// EITHER view updates the underlying state (S.pos.*) and both views
-// stay in sync, thanks to data-drag-scale on the mirror clones which
+// text / colours as the flat — rendered inside per-element SVG groups,
+// each with its own translate + scale transform (bespokeMirrorPlace).
+// Editing on EITHER view updates the underlying state (S.pos.*) and both
+// views stay in sync, thanks to data-drag-scale on the mirror clones which
 // the drag handler uses to convert mirror-space deltas back to flat
 // coordinates.
 //
-// scale     — visual size multiplier applied to the mirror copies
-//             (1.25 = mirror badges 25% LARGER than flat).
-// positions — per-key absolute mirror position in the 1200×1200 canvas.
-//             At render time the parent translate is back-solved from
-//             this position + the flat default so the mirror lands
-//             exactly here when the flat is at its saved/default spot.
-//             Tracks the flat as the customer drags, preserving the
-//             scale-proportional relationship.
-// scale is the radial pivot ratio — mirror_distance_from_centre divided
-// by flat_distance_from_centre. With the current positions and centre
-// at x=600:
-//   badgeL : (270−600) / (330−600) = 1.222
-//   badgeR : (930−600) / (870−600) = 1.222
-// So mirror movements pivot around the band centre at 1.222× the flat
-// movement; mirror visuals also scale at 1.222× (smaller than the old
-// 1.45 but the pivot behaviour wins over the visual size for now).
+// Two ways to say where the copies go:
+//   positions — per-key absolute mirror position in the 1200×1200 canvas,
+//               with one uniform `scale` (running tags: the lower plate is
+//               the upper one moved straight down).
+//   wrap      — the lower view is the flat band wrapped round a cylinder
+//               (armbands); every spot is worked out from where it is on
+//               the flat band. See bespokeBandWrapAt().
 var BAND_MIRRORS = {
   armbands: {
-    scale: 1.222,
-    // Measured from the 3D band artwork (Armband-Band-BG-Col.png, the same
-    // shape for 5cm and 8cm), 4 Dec 2026: the front face runs from y≈618 to
-    // 1088 at the centre and from 610 to 1068 at x=300, so its middle line is
-    // 853 at the centre and dips up toward the sides, about 835 where the
-    // badges start. Customers saw the two views not lining up (Nick): the
-    // badges sat a little high and the "C" (892) well below that line.
-    positions: {
-      badgeL: { x: 270, y: 835 },
-      badgeR: { x: 930, y: 835 },
-      nameL:  { x: 600, y: 853 }
-    },
-    // The middle line is part of an ellipse: anything on the lower band
-    // drops by b·√(1 − ((x − cx) / a)²) as it nears the centre, so a badge
-    // slid toward the "C" also slides down, as it would round a real band.
-    // a = half the band's visible width (x≈140–1060), b = fitted to the
-    // middle line (0, +6, +14, +28 at 0/100/200/300 from the centre).
-    curve: { cx: 600, a: 460, b: 57 }
+    // Placed where the design artwork itself puts each spot (Nick, 4 Dec
+    // 2026: the two views didn't line up; compare the red between each
+    // badge and the black of a design). Measured from the artwork, the same
+    // shape for 5cm and 8cm:
+    //   - across: x = cx + a·sin((flat x − flatX0) / rho), fitted to the
+    //     Vanguard design's stripe in both views (correlation 0.999);
+    //     a = half the 3D band's width (x 112–1087); the design sits 8 right
+    //     of the band's middle (cx 608).
+    //   - up/down: the same fraction of the band's height as on the flat
+    //     band (y 137–436), between the 3D band's top and bottom edges.
+    //     Those are ellipses, y0 + b·√(1 − ((x − edgeCx) / a)²), fitted from
+    //     Armband-Band-BG-Col.png to within a pixel. So the band dips toward
+    //     its middle, and a badge slid toward the "C" slides down with it.
+    //   - size: scaled by the band's own stretch at that spot: narrower
+    //     toward the sides as the band curves away (a/rho·cos), and taller
+    //     by the band's height there.
+    // `scale` is only the fallback for anything that asks for one number.
+    scale: 1.476,
+    wrap: {
+      flatX0: 600, flatTop: 137, flatHeight: 299,
+      cx: 608, a: 487, rho: 330, edgeCx: 600,
+      top: [587, 30], bottom: [989, 99]
+    }
   },
   // Running tags: the lower plate repeats the upper plate's two badge spots,
   // same size, one plate pitch straight down — so a pair of tags always
@@ -7023,31 +7022,54 @@ function bespokeBandMirror(){
   return BAND_MIRRORS[bespokeBaseType()] || null;
 }
 /**
- * The transform of a lower-band copy: translate + scale, back-solved so the
- * copy lands on the configured spot when the element is at its default, and
- * moved down the band's curve (cfg.curve) by how far it now sits from the
- * centre compared with that default. Null when there is no spot for it.
+ * Where a flat-band spot lands on the wrapped lower band, and how much the
+ * band stretches there: { x, y, sx, sy }. See BAND_MIRRORS.armbands.wrap.
+ */
+function bespokeBandWrapAt(w, xf, yf){
+  var th  = (xf - w.flatX0) / w.rho;
+  var x   = w.cx + w.a * Math.sin(th);
+  var u   = Math.max(-1, Math.min(1, (x - w.edgeCx) / w.a));
+  var k   = Math.sqrt(1 - u * u);
+  var top = w.top[0] + w.top[1] * k;
+  var bot = w.bottom[0] + w.bottom[1] * k;
+  var t   = (yf - w.flatTop) / w.flatHeight;
+  return {
+    x:  x,
+    y:  top + t * (bot - top),
+    sx: Math.max(0.15, (w.a / w.rho) * Math.cos(th)),
+    sy: (bot - top) / w.flatHeight
+  };
+}
+/**
+ * How a lower-band copy is drawn: { tf, drag } — its wrapper's transform and
+ * the data-drag-scale for the copy (flat units per canvas unit, across). Null
+ * when this product has no lower-band spot for it.
+ *   wrap      — from where the element now is on the flat band.
+ *   positions — translate + one scale, back-solved so the copy lands on the
+ *               configured spot when the element is at its default.
  * Text boxes ride on the main text's spot ('tb…' → 'nameL').
  */
-function bespokeMirrorTransform(cfg, key){
-  if (!cfg || !cfg.positions || !key) return null;
+function bespokeMirrorPlace(cfg, key){
+  if (!cfg || !key) return null;
   var mk  = (key.indexOf('tb') === 0) ? 'nameL' : key;
-  var mp  = cfg.positions[mk];
   var def = (window.DEF || {})[mk];
-  if (!mp || !def) return null;
-  var s  = cfg.scale || 1;
-  var ox = mp.x - s * def.x;
-  var oy = mp.y - s * def.y;
-  var c  = cfg.curve;
-  if (c && c.a && c.b) {
-    var cur  = (window.S && S.pos && S.pos[key]) || def;
-    var drop = function(mx){
-      var t = Math.min(1, Math.pow((mx - c.cx) / c.a, 2));
-      return c.b * Math.sqrt(1 - t);
+  if (cfg.wrap) {
+    var p = (window.S && S.pos && S.pos[key]) || def;
+    if (!p) return null;
+    var m = bespokeBandWrapAt(cfg.wrap, p.x, p.y);
+    var ox = m.x - m.sx * p.x, oy = m.y - m.sy * p.y;
+    return {
+      tf: 'translate(' + ox.toFixed(2) + ',' + oy.toFixed(2) + ') scale(' + m.sx.toFixed(4) + ',' + m.sy.toFixed(4) + ')',
+      drag: 1 / m.sx
     };
-    oy += drop(ox + s * cur.x) - drop(ox + s * def.x);
   }
-  return 'translate(' + ox + ',' + oy + ') scale(' + s + ')';
+  var mp = cfg.positions && cfg.positions[mk];
+  if (!mp || !def) return null;
+  var s = cfg.scale || 1;
+  return {
+    tf: 'translate(' + (mp.x - s * def.x) + ',' + (mp.y - s * def.y) + ') scale(' + s + ')',
+    drag: 1 / s
+  };
 }
 function applyZoneConfig(){
   // Hide the "Same on both pads" toggles whenever the text is 1-zone.

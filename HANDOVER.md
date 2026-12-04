@@ -1569,6 +1569,18 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.28 — armband lower band = the flat band wrapped; banner louder (4 Dec).** Nick on 1.5.27: dip near the
+  middle not deep enough, and badges should sit like the design does (the red between badge and black). The
+  old mirror used one 1.222 scale about the centre, which put the lower badges ~25–40 units too far in (the right
+  one touched the black) and too small. Now BAND_MIRRORS.armbands.wrap: x = 608 + 487·sin((xf−600)/330) (fitted
+  to the Vanguard stripe in both views, r 0.999; a = half the 3D band width 112–1087); y = same fraction of the
+  band height as on the flat band (137–436) between the 3D top/bottom edges, ellipses 587+30k and 989+99k,
+  k = √(1−((x−600)/487)²) (fit within 1px from Armband-Band-BG-Col.png); scale(sx, sy) = (487/330·cos θ, local
+  band height/299), so copies are narrower toward the sides and dip toward the middle. bespokeBandWrapAt() +
+  bespokeMirrorPlace() (replaces bespokeMirrorTransform; also gives each copy its own data-drag-scale), and a
+  resize on a copy uses that copy's scale. Running tags still use positions. Banner: 16px, first sentence bold,
+  two separate sentences for TranslatePress, slow mint glow (none with reduced motion). Proven on the live page
+  in Chrome by injection with real artwork before building; harness checks for all three band products.
 - **1.5.27 — armband views line up; "for design and visual purposes only" banner (4 Dec).** Customers told Nick
   the badges on the flat and 3D views don't line up. Measured the 3D band from Armband-Band-BG-Col.png (same
   shape 5cm/8cm): front face y 618–1088 at the centre, 610–1068 at x=300, so its middle line is 853 at the
