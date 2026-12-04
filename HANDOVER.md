@@ -1569,6 +1569,8 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.30 — banner second line (4 Dec).** Nick: add, on a new line, that we will try to remove backgrounds from
+  uploaded badges. Own element (.bcp-note-line, display:block) so TranslatePress gets it as one whole sentence.
 - **1.5.29 — armband badges bend round the band; banner centred, no icon (4 Dec).** Nick on 1.5.28: "SO much more
   accurate", but one scale per badge looked squashed, not in perspective. bespokeWrapStrips() draws each lower
   badge as 24 upright strips clipped from the same picture, each placed by bespokeBandWrapAt() at its own spot,

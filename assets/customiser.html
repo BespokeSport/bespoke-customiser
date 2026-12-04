@@ -39,6 +39,7 @@ body.bespoke-customiser-standalone{font-family:"Inter",system-ui,sans-serif;back
 /* 1.5.28: bigger, and a slow mint glow so it isn't skimmed past (Nick). */
 .bcp-visual-note{display:flex;gap:12px;align-items:center;justify-content:center;text-align:center;margin:0 0 18px;padding:16px 20px;border:1.5px solid #5DCAA5;border-radius:12px;background:#0A2A20;color:#D3F1E6;font-size:16px;line-height:1.45;animation:bcpNoteGlow 2.8s ease-in-out infinite;}
 .bcp-visual-note strong{color:#FFFFFF;font-weight:700;}
+.bcp-visual-note .bcp-note-line{display:block;margin-top:6px;}
 @keyframes bcpNoteGlow{0%,100%{box-shadow:0 0 0 0 rgba(93,202,165,0);}50%{box-shadow:0 0 26px 4px rgba(93,202,165,.55);}}
 @media (max-width:767px){.bcp-visual-note{font-size:14px;padding:12px 14px;gap:10px;}}
 @media (prefers-reduced-motion:reduce){.bcp-visual-note{animation:none;box-shadow:0 0 14px 2px rgba(93,202,165,.35);}}
@@ -1002,7 +1003,8 @@ body.bespoke-customiser-standalone{font-family:"Inter",system-ui,sans-serif;back
 <div class="bcp-visual-note" role="note">
   <!-- Two whole sentences, each its own element, so TranslatePress gets two
        full sentences to translate rather than fragments around a bold word. -->
-  <span><strong>The BEspoke customiser is for design and visual purposes only.</strong> <span>We tidy up and recreate ALL designs before we make them.</span></span>
+  <span><strong>The BEspoke customiser is for design and visual purposes only.</strong> <span>We tidy up and recreate ALL designs before we make them.</span>
+    <span class="bcp-note-line">We will also attempt to remove backgrounds from uploaded badges – leave that to us.</span></span>
 </div>
 <div class="frame bcp-preinit">
   <div class="bcp-loading">Loading your designer…</div>
