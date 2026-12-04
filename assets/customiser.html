@@ -34,6 +34,11 @@ body.bespoke-customiser-standalone{font-family:"Inter",system-ui,sans-serif;back
 .bcp-boot-surface{display:flex;gap:10px;align-items:flex-start;margin:0 0 16px;padding:12px 14px;border:1px solid #5DCAA5;border-radius:10px;background:#0A2A20;color:#BFEBDD;font-size:13px;line-height:1.5;}
 .bcp-boot-surface svg{flex:none;margin-top:2px;}
 .bcp-boot-surface u{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:2px;}
+/* Above every product's customiser: the preview is a guide, not the print
+   file (Nick, 4 Dec 2026). Same mint panel as the boot sticker notice. */
+.bcp-visual-note{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:10px 16px;border:1px solid rgba(93,202,165,.45);border-radius:10px;background:#0A2A20;color:#BFEBDD;font-size:13px;line-height:1.45;}
+.bcp-visual-note svg{flex:none;}
+.bcp-visual-note strong{color:#F5F5F0;font-weight:700;}
 /* The copyright notice before a badge upload — see bespokeBadgeNotice().
    It's added to the end of the page, outside the customiser, so it's named
    by its id, with !important where the theme styles buttons. The dark
@@ -987,6 +992,14 @@ body.bespoke-customiser-standalone{font-family:"Inter",system-ui,sans-serif;back
      applyStepConfig removes it once the steps are right; the failsafe
      below removes it regardless, so a script error can never leave the
      customiser invisible. -->
+<!-- Every product: what the customiser is for (Nick, 4 Dec 2026). Outside the
+     frame so it spans the full width above the steps and the preview, and
+     shows while the customiser is still loading. Plain page text, so
+     TranslatePress translates it with the page. -->
+<div class="bcp-visual-note" role="note">
+  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#5DCAA5" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6h.01" stroke-linecap="round"/></svg>
+  <span>The BEspoke customiser is for design and visual purposes only. We tidy up and recreate <strong>ALL</strong> designs before we make them.</span>
+</div>
 <div class="frame bcp-preinit">
   <div class="bcp-loading">Loading your designer…</div>
   <div class="top-bar">
@@ -3397,16 +3410,13 @@ function updatePreview(stepId) {
         var _inv    = String(1 / _mScale);
         Array.prototype.forEach.call(bl.querySelectorAll('.draggable'), function(node){
           var _key = node.getAttribute('data-drag');
-          var _mp  = _mirCfg.positions[_key];
-          var _def = (window.DEF || {})[_key];
-          if (!_mp || !_def) return;
           // mirror_visible = parent_translate + scale × flat_pos
-          // ⇒ parent_translate = mirror_pos − scale × flat_default
-          var _ox = _mp.x - _mScale * _def.x;
-          var _oy = _mp.y - _mScale * _def.y;
+          // ⇒ parent_translate = mirror_pos − scale × flat_default,
+          // plus the band's curve (see bespokeMirrorTransform).
+          var _tf = bespokeMirrorTransform(_mirCfg, _key);
+          if (!_tf) return;
           var _wrap = document.createElementNS(ns, 'g');
-          _wrap.setAttribute('transform',
-            'translate(' + _ox + ',' + _oy + ') scale(' + _mScale + ')');
+          _wrap.setAttribute('transform', _tf);
           _wrap.setAttribute('class', 'bcp-band-mirror');
           var _clone = node.cloneNode(true);
           _clone.setAttribute('data-drag-scale', _inv);
@@ -3689,15 +3699,10 @@ function updatePreview(stepId) {
         var _key = node.getAttribute('data-drag');
         // Text boxes have no mirror position of their own: they ride on the
         // main text's, so they sit in the same place relative to the "C".
-        var _mk  = (_key.indexOf('tb') === 0) ? 'nameL' : _key;
-        var _mp  = _mirCfgT.positions[_mk];
-        var _def = (window.DEF || {})[_mk];
-        if (!_mp || !_def) return;
-        var _ox = _mp.x - _mScaleT * _def.x;
-        var _oy = _mp.y - _mScaleT * _def.y;
+        var _tf  = bespokeMirrorTransform(_mirCfgT, _key);
+        if (!_tf) return;
         var _wrap = document.createElementNS(ns, 'g');
-        _wrap.setAttribute('transform',
-          'translate(' + _ox + ',' + _oy + ') scale(' + _mScaleT + ')');
+        _wrap.setAttribute('transform', _tf);
         _wrap.setAttribute('class', 'bcp-band-mirror');
         var _clone = node.cloneNode(true);
         _clone.setAttribute('data-drag-scale', _invT);
@@ -4699,10 +4704,19 @@ function fastDragTransform(key){
   var nodes = document.querySelectorAll('[data-drag="' + key + '"]');
   var tx = S.pos[key].x, ty = S.pos[key].y;
   var rot = (S.rot && S.rot[key]) || 0;
+  var mirCfg = null;
   for (var i = 0; i < nodes.length; i++) {
     var t = 'translate(' + tx + ',' + ty + ')';
     if (rot) t += ' rotate(' + rot + ')';
     nodes[i].setAttribute('transform', t);
+    // A lower-band copy follows the band's curve as it moves sideways, so
+    // its wrapper moves too, not just the copy inside it.
+    var wrap = nodes[i].parentNode;
+    if (wrap && wrap.classList && wrap.classList.contains('bcp-band-mirror')) {
+      if (mirCfg === null) mirCfg = (typeof bespokeBandMirror === 'function' && bespokeBandMirror()) || false;
+      var wt = mirCfg && mirCfg.curve ? bespokeMirrorTransform(mirCfg, key) : null;
+      if (wt) wrap.setAttribute('transform', wt);
+    }
   }
 }
 
@@ -6960,16 +6974,23 @@ function bespokeZoneCount(){
 var BAND_MIRRORS = {
   armbands: {
     scale: 1.222,
+    // Measured from the 3D band artwork (Armband-Band-BG-Col.png, the same
+    // shape for 5cm and 8cm), 4 Dec 2026: the front face runs from y≈618 to
+    // 1088 at the centre and from 610 to 1068 at x=300, so its middle line is
+    // 853 at the centre and dips up toward the sides, about 835 where the
+    // badges start. Customers saw the two views not lining up (Nick): the
+    // badges sat a little high and the "C" (892) well below that line.
     positions: {
-      badgeL: { x: 270, y: 830 },
-      badgeR: { x: 930, y: 830 },
-      // The "C" must straddle the white/green colour split on the CURVED front
-      // face. Because the cylinder foreshortens toward the top, that split sits
-      // well below the silhouette's midpoint — so centring on the silhouette
-      // (y~862) still read too high. Tuned down by eye against the real band:
-      // 850 (orig) -> 862 -> 892. Increase to lower the letter, decrease to raise.
-      nameL:  { x: 600, y: 892 }
-    }
+      badgeL: { x: 270, y: 835 },
+      badgeR: { x: 930, y: 835 },
+      nameL:  { x: 600, y: 853 }
+    },
+    // The middle line is part of an ellipse: anything on the lower band
+    // drops by b·√(1 − ((x − cx) / a)²) as it nears the centre, so a badge
+    // slid toward the "C" also slides down, as it would round a real band.
+    // a = half the band's visible width (x≈140–1060), b = fitted to the
+    // middle line (0, +6, +14, +28 at 0/100/200/300 from the centre).
+    curve: { cx: 600, a: 460, b: 57 }
   },
   // Running tags: the lower plate repeats the upper plate's two badge spots,
   // same size, one plate pitch straight down — so a pair of tags always
@@ -7000,6 +7021,33 @@ function bespokeBandMirror(){
     return { scale: 1, positions: positions };
   }
   return BAND_MIRRORS[bespokeBaseType()] || null;
+}
+/**
+ * The transform of a lower-band copy: translate + scale, back-solved so the
+ * copy lands on the configured spot when the element is at its default, and
+ * moved down the band's curve (cfg.curve) by how far it now sits from the
+ * centre compared with that default. Null when there is no spot for it.
+ * Text boxes ride on the main text's spot ('tb…' → 'nameL').
+ */
+function bespokeMirrorTransform(cfg, key){
+  if (!cfg || !cfg.positions || !key) return null;
+  var mk  = (key.indexOf('tb') === 0) ? 'nameL' : key;
+  var mp  = cfg.positions[mk];
+  var def = (window.DEF || {})[mk];
+  if (!mp || !def) return null;
+  var s  = cfg.scale || 1;
+  var ox = mp.x - s * def.x;
+  var oy = mp.y - s * def.y;
+  var c  = cfg.curve;
+  if (c && c.a && c.b) {
+    var cur  = (window.S && S.pos && S.pos[key]) || def;
+    var drop = function(mx){
+      var t = Math.min(1, Math.pow((mx - c.cx) / c.a, 2));
+      return c.b * Math.sqrt(1 - t);
+    };
+    oy += drop(ox + s * cur.x) - drop(ox + s * def.x);
+  }
+  return 'translate(' + ox + ',' + oy + ') scale(' + s + ')';
 }
 function applyZoneConfig(){
   // Hide the "Same on both pads" toggles whenever the text is 1-zone.

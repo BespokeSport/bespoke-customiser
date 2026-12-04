@@ -1569,6 +1569,16 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.27 — armband views line up; "for design and visual purposes only" banner (4 Dec).** Customers told Nick
+  the badges on the flat and 3D views don't line up. Measured the 3D band from Armband-Band-BG-Col.png (same
+  shape 5cm/8cm): front face y 618–1088 at the centre, 610–1068 at x=300, so its middle line is 853 at the
+  centre, ~835 at the badges. BAND_MIRRORS.armbands now: badges y 835 (was 830), "C" y 853 (was 892, too low),
+  plus curve {cx 600, a 460, b 57}: a lower-band copy drops by b·√(1−((x−cx)/a)²) relative to its default as it
+  nears the centre (a badge slid in toward the "C" slides down the band). bespokeMirrorTransform() builds every
+  mirror wrapper's transform (badge + text layers), and fastDragTransform() updates the wrapper during a drag.
+  Running tags (no curve) unchanged. New .bcp-visual-note banner before .frame on every product: "The BEspoke
+  customiser is for design and visual purposes only. We tidy up and recreate ALL designs before we make them."
+  (Nick's wording, tidied). Static page text: hand-translate in 5 languages after install.
 - **1.5.26 — Orders list "Items" column (30 Nov).** Nick checks orders on his phone and wanted what each order is
   without opening it. customiser-orders-list.php adds an "Items" column after Total (classic screen and HPOS), one
   short line per Order summary row (bespoke_order_summary_rows, so it matches the order screen box):
