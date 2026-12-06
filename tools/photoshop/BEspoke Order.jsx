@@ -75,14 +75,46 @@ app.bringToFront();
         darkknight: 'darknight'
     };
 
+    // Away from the office \\DS718 can't be reached, but Synology Drive keeps
+    // the same BEspoke folder on this PC. So every folder, built in or saved
+    // in the settings, is looked for on the NAS first, then in Synology Drive
+    // (Nick, 6 Dec 2026: working remotely, no shin pad design was found).
+    var BESPOKE_ROOTS = [
+        '//DS718/nld/BEspoke',
+        String($.getenv('USERPROFILE') || '').replace(/\\/g, '/') + '/SynologyDrive/BEspoke'
+    ];
+    var rootReachable = {};   // root → true/false, so an offline NAS is only waited on once
+
     // Whichever copy Photoshop starts (one copied into its Scripts folder,
-    // say), run the one on the NAS, so an update there always counts.
-    var NAS_SCRIPT = new File(DEFAULT_MASTERS + '/BEspoke Order.jsx');
+    // say), run the one on the NAS (or in Synology Drive), so an update
+    // there always counts.
+    var NAS_SCRIPT = new File(onThisPC(DEFAULT_MASTERS + '/BEspoke Order.jsx'));
     if (NAS_SCRIPT.exists && !$.global.__bespokeFromNas &&
             new File($.fileName).fsName.toLowerCase() !== NAS_SCRIPT.fsName.toLowerCase()) {
         $.global.__bespokeFromNas = true;
         try { $.evalFile(NAS_SCRIPT); } finally { $.global.__bespokeFromNas = false; }
         return;
+    }
+
+    // The same place on whichever copy of the BEspoke folder this PC can
+    // reach: the NAS, else Synology Drive. A path outside them is kept.
+    function onThisPC(path) {
+        var s = String(path).replace(/\\/g, '/');
+        var low = s.toLowerCase();
+        for (var r = 0; r < BESPOKE_ROOTS.length; r++) {
+            var root = BESPOKE_ROOTS[r].toLowerCase();
+            if (low !== root && low.indexOf(root + '/') !== 0) continue;
+            var rest = s.slice(root.length);
+            for (var t = 0; t < BESPOKE_ROOTS.length; t++) {
+                var other = BESPOKE_ROOTS[t];
+                if (rootReachable[other] === undefined) rootReachable[other] = new Folder(other).exists;
+                if (!rootReachable[other]) continue;
+                var p = other + rest;
+                if (new Folder(p).exists || new File(p).exists) return p;
+            }
+            return s;
+        }
+        return s;
     }
 
     function cTID(s) { return charIDToTypeID(s); }
@@ -112,7 +144,7 @@ app.bringToFront();
     }
 
     var settings = readSettings();
-    var masters = new Folder(settings.masters || DEFAULT_MASTERS);
+    var masters = new Folder(onThisPC(settings.masters || DEFAULT_MASTERS));
     if (!new File(masters.fsName + '/' + MASTER_NAME[8]).exists) {
         masters = Folder.selectDialog('Choose the folder with "5cm Armband V5.psd" and "8cm Armband V5.psd"');
         if (!masters) return;
@@ -148,7 +180,7 @@ app.bringToFront();
         if (roots[kind]) return roots[kind];
         var shin = kind === 'shinpads';
         var key = shin ? 'ordersShin' : 'orders';
-        var f = new Folder(settings[key] || (shin ? DEFAULT_SHIN_ORDERS : DEFAULT_ORDERS));
+        var f = new Folder(onThisPC(settings[key] || (shin ? DEFAULT_SHIN_ORDERS : DEFAULT_ORDERS)));
         if (!f.exists) {
             f = Folder.selectDialog('Choose your ' + (shin ? 'shin pad' : 'armband') + ' orders folder (the one holding the club folders)');
             if (!f) throw new Error('No orders folder was chosen');
@@ -388,7 +420,7 @@ app.bringToFront();
     // examples are hidden.
     function buildShinPads(order, folder, notes) {
         var designFile = findShinDesign(order.design);
-        if (!designFile) throw new Error('No design file for "' + order.design.label + '" in ' + SHIN_DESIGNS);
+        if (!designFile) throw new Error('No design file for "' + order.design.label + '" in ' + onThisPC(SHIN_DESIGNS));
         var sizeName = SHIN_SIZE_NAMES[order.size] || 'Large';
         var large = order.size === 'Large' || !SHIN_SIZE_FILES[order.size];
 
@@ -428,7 +460,7 @@ app.bringToFront();
         if (large) return out.fsName;
 
         // Small or Medium: Nick's size file, with this design in "Design".
-        var sizeFile = new File(SHIN_SIZE_FILES[order.size]);
+        var sizeFile = new File(onThisPC(SHIN_SIZE_FILES[order.size]));
         if (!sizeFile.exists) throw new Error('Cannot find ' + decodeURI(sizeFile.name));
         var sdoc = app.open(sizeFile);
         // ("final" is a reserved word in Photoshop's older JavaScript.)
@@ -453,7 +485,7 @@ app.bringToFront();
         var want = [norm(design.label), norm(design.slug)];
         if (SHIN_ALIASES[want[0]]) want.push(SHIN_ALIASES[want[0]]);
         if (SHIN_ALIASES[want[1]]) want.push(SHIN_ALIASES[want[1]]);
-        var files = new Folder(SHIN_DESIGNS).getFiles('*.psd');
+        var files = new Folder(onThisPC(SHIN_DESIGNS)).getFiles('*.psd');
         var best = null, bestNumbered = false;
         for (var i = 0; i < files.length; i++) {
             var stem = decodeURI(files[i].name).replace(/\.psd$/i, '');
