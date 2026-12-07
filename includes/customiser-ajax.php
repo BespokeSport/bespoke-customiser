@@ -1313,6 +1313,10 @@ function bespoke_handle_add_to_cart() {
                 'size'     => floatval( $_POST['bespoke_badge_size'] ?? 0 ),
             ],
 
+            // ── Badge check: a badge kept past the "copyright-protected badge"
+            // warning, and which club it looked like (customiser-badge-check.php).
+            'badge_flag' => mb_substr( sanitize_text_field( wp_unslash( $_POST['bespoke_badge_flag'] ?? '' ) ), 0, 200 ),
+
             // ── Second badge spot (armbands) ─────────────────────────────────
             // 'mode' says what the second badge position shows: another copy
             // of the club badge ('same', default), its own uploaded image

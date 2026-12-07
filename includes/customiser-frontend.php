@@ -161,6 +161,8 @@ function bespoke_render_customiser( $atts ) {
         // Plugin assets base URL — used by the player-card renderer to
         // load the bundled country flag PNGs from /assets/flags/.
         pluginAssetsUrl: '<?php echo esc_js( BESPOKE_PLUGIN_URL . 'assets/' ); ?>',
+        // The professional club badges every upload is compared with (customiser-badge-check.php).
+        badgeCheckUrl:   '<?php echo esc_js( BESPOKE_PLUGIN_URL . 'assets/badge-check.json?v=' . BESPOKE_VERSION ); ?>',
         // Per-product size buttons (admin "Customiser size buttons" field)
         sizes:       <?php echo wp_json_encode( $cust_sizes ); ?>,
         // Per-product placement geometry + admin "Save placement" editor wiring

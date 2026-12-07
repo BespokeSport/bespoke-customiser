@@ -117,7 +117,9 @@ function bespoke_order_summary_rows( $order ) {
 		}
 		$rows[ $key ]['qty'] += (int) $item->get_quantity();
 	}
-	return array_values( $rows );
+	// Extra lines to pack that aren't products, such as the free home
+	// nation boot stickers (customiser-free-stickers.php).
+	return apply_filters( 'bespoke_order_summary_rows', array_values( $rows ), $order );
 }
 
 /** The box itself. Gets a WP_Post (old order screen) or the WC_Order (HPOS). */

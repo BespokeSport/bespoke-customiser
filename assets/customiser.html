@@ -61,6 +61,11 @@ body.bespoke-customiser-standalone{font-family:"Inter",system-ui,sans-serif;back
 #bcp-badge-notice .bcp-bn-cancel{background:transparent !important;color:#8a8a85 !important;border:1.5px solid #2A2A2A !important;margin-top:8px !important;}
 #bcp-badge-notice .bcp-bn-cancel:hover{border-color:#5DCAA5 !important;color:#5DCAA5 !important;}
 #bcp-badge-notice button:focus-visible{outline:2px solid #5DCAA5 !important;outline-offset:2px !important;}
+/* The same box when an upload looks like a professional club's badge — see
+   bespokeBadgeStop(). Amber, not mint: it's a warning. */
+#bcp-badge-notice.bcp-bn-stop .bcp-bn-card{border-color:#E0A33A;}
+#bcp-badge-notice.bcp-bn-stop .bcp-bn-text strong{color:#F5F5F0 !important;}
+#bcp-badge-notice.bcp-bn-stop .bcp-bn-yes{color:#BFBFBA !important;font-weight:400 !important;}
 /* The flag step borrows the squad-number screen, so everything on it that is
    not the preview, the nav row or the flag picker is put away. A rule with
    !important rather than an inline style, because the step gets redrawn and
@@ -4998,6 +5003,12 @@ function _bespokeBadgeSpotsChanged(){
 // "+ Add another badge" → the file picker (it's a <label for>) → here.
 function handleBadge2(e){
   var file = e.target.files[0]; if (!file) return;
+  bespokeBadgeCheck(file, e.target, function(club){
+    bespokeUseBadge2(file);
+    if (club) _bespokeBadgeFlags.push({ url: S.badge2URL, file: file, club: club });
+  });
+}
+function bespokeUseBadge2(file){
   S.badge2 = file.name; S.badge2URL = URL.createObjectURL(file);
   if (bespokeTagPair()) { bespokeTagInit(); S.tagFiles[S.currentTag].badge2 = file; }
   // The new badge takes the "other" spot: the right-hand side, or the left
@@ -6040,8 +6051,327 @@ function bespokeBadgeNotice(input){
   ok.focus();
 }
 
+/* ============================================================
+   BADGE UPLOADS — THE PROFESSIONAL CLUB BADGE CHECK
+   ============================================================
+   People still uploaded Liverpool, Arsenal and the like past the notice
+   above, and a refund still costs the card fee (Nick, 7 Dec 2026). So every
+   badge is compared, in the customer's own browser, with the badges of the
+   Premier League, Championship, League One, League Two and Scottish
+   Premiership clubs (assets/badge-check.json, built by
+   tools/badge-check/build.mjs from two published pictures of each). Nothing
+   is sent anywhere and it costs nothing.
+
+   A match shows a warning: "Choose a different badge" (opens the file window
+   again), or "This is a mistake, continue", which keeps the badge and marks
+   the order (bespoke_badge_flag), so the order screen and the shop's email
+   say which club it looked like. If the check can't run (an odd file, no
+   list, slower than 4 seconds) the badge goes through as before.
+
+   The fingerprint: background taken off (see-through pixels, or the colour
+   round the edge), trimmed to the badge, then its shape (16×16), its colours
+   (8×8) and its light and dark pattern (a 64-bit hash of 32×32). The
+   functions between BADGE-PRINT START and END are run by the build and test
+   scripts too, so the website and the list always measure the same way:
+   keep them plain ES5 with no page objects.
+   ============================================================ */
+/* BADGE-PRINT START */
+// Tested 7 Dec 2026 (tools/badge-check/test.mjs): the professional badges
+// customers had sent scored 0.09 or less, the nearest grassroots one 0.157.
+var BESPOKE_BADGE_LIMIT = 0.13;
+// Shrink RGBA pixels so the longer side is at most `max`, averaging each block.
+function bespokeBadgeShrink(px, w, h, max){
+  var s = Math.max(w, h) / max;
+  if (s <= 1) return { px: px, w: w, h: h };
+  var nw = Math.max(1, Math.round(w / s)), nh = Math.max(1, Math.round(h / s));
+  var out = new Uint8ClampedArray(nw * nh * 4);
+  for (var y = 0; y < nh; y++){
+    var y0 = Math.floor(y * h / nh), y1 = Math.max(y0 + 1, Math.floor((y + 1) * h / nh));
+    for (var x = 0; x < nw; x++){
+      var x0 = Math.floor(x * w / nw), x1 = Math.max(x0 + 1, Math.floor((x + 1) * w / nw));
+      var r = 0, g = 0, b = 0, a = 0, n = 0;
+      for (var yy = y0; yy < y1; yy++){
+        for (var xx = x0; xx < x1; xx++){
+          var i = (yy * w + xx) * 4, al = px[i + 3];
+          r += px[i] * al; g += px[i + 1] * al; b += px[i + 2] * al; a += al; n++;
+        }
+      }
+      var o = (y * nw + x) * 4;
+      if (a > 0){ out[o] = r / a; out[o + 1] = g / a; out[o + 2] = b / a; }
+      out[o + 3] = a / n;
+    }
+  }
+  return { px: out, w: nw, h: nh };
+}
+// The badge's fingerprint, or null when there's too little badge to read.
+function bespokeBadgePrint(px, w, h){
+  var im = bespokeBadgeShrink(px, w, h, 160);
+  px = im.px; w = im.w; h = im.h;
+  var n = w * h, bg = new Uint8Array(n), clear = 0, i, j, k, x, y;
+  for (i = 0; i < n; i++) if (px[i * 4 + 3] < 96){ bg[i] = 1; clear++; }
+  // No see-through background: is most of the edge one colour? That colour,
+  // wherever it joins the edge, isn't the badge. (A see-through picture is
+  // left alone: a shield touching its top edge isn't background.)
+  var edge = [], solid = [];
+  for (x = 0; x < w; x++){ edge.push(x, (h - 1) * w + x); }
+  for (y = 1; y < h - 1; y++){ edge.push(y * w, y * w + w - 1); }
+  for (i = 0; i < edge.length; i++) if (!bg[edge[i]]) solid.push(edge[i]);
+  if (clear < n * 0.01 && solid.length >= edge.length * 0.25){
+    var med = [];
+    for (k = 0; k < 3; k++){
+      var vals = [];
+      for (i = 0; i < solid.length; i++) vals.push(px[solid[i] * 4 + k]);
+      vals.sort(function(a, b){ return a - b; });
+      med.push(vals[vals.length >> 1]);
+    }
+    var near = function(p){
+      var o = p * 4, dr = px[o] - med[0], dg = px[o + 1] - med[1], db = px[o + 2] - med[2];
+      return dr * dr + dg * dg + db * db < 2304;
+    };
+    var same = 0;
+    for (i = 0; i < solid.length; i++) if (near(solid[i])) same++;
+    if (same >= solid.length * 0.7){
+      var before = new Uint8Array(bg), stack = [], left = 0;
+      for (i = 0; i < solid.length; i++) if (!bg[solid[i]] && near(solid[i])){ bg[solid[i]] = 1; stack.push(solid[i]); }
+      while (stack.length){
+        var p = stack.pop(), qx = p % w, qy = (p - qx) / w;
+        var nb = [qx > 0 ? p - 1 : -1, qx < w - 1 ? p + 1 : -1, qy > 0 ? p - w : -1, qy < h - 1 ? p + w : -1];
+        for (k = 0; k < 4; k++){
+          var q = nb[k];
+          if (q >= 0 && !bg[q] && near(q)){ bg[q] = 1; stack.push(q); }
+        }
+      }
+      // Nearly everything went: that colour was the badge, not round it.
+      for (i = 0; i < n; i++) if (!bg[i]) left++;
+      if (left < n * 0.1) bg = before;
+    }
+  }
+  var x0 = w, y0 = h, x1 = -1, y1 = -1, fg = 0;
+  for (y = 0; y < h; y++) for (x = 0; x < w; x++) if (!bg[y * w + x]){
+    fg++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (fg < n * 0.02) return null;
+  var bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+  if (bw < 12 || bh < 12) return null;
+  // The trimmed badge in G×G cells, its background read as white.
+  var cells = function(G){
+    var R = new Float64Array(G * G), Gr = new Float64Array(G * G), B = new Float64Array(G * G), F = new Float64Array(G * G), C = new Float64Array(G * G);
+    for (var cy, yy = y0; yy <= y1; yy++){
+      cy = Math.min(G - 1, Math.floor((yy - y0) * G / bh));
+      for (var xx = x0; xx <= x1; xx++){
+        var c = cy * G + Math.min(G - 1, Math.floor((xx - x0) * G / bw)), o = (yy * w + xx) * 4;
+        C[c]++;
+        if (bg[yy * w + xx]){ R[c] += 255; Gr[c] += 255; B[c] += 255; }
+        else {
+          var al = px[o + 3] / 255;
+          R[c] += px[o] * al + 255 * (1 - al); Gr[c] += px[o + 1] * al + 255 * (1 - al); B[c] += px[o + 2] * al + 255 * (1 - al);
+          F[c]++;
+        }
+      }
+    }
+    for (var c2 = 0; c2 < G * G; c2++){
+      if (C[c2]){ R[c2] /= C[c2]; Gr[c2] /= C[c2]; B[c2] /= C[c2]; F[c2] /= C[c2]; }
+      else { R[c2] = Gr[c2] = B[c2] = 255; }
+    }
+    return { r: R, g: Gr, b: B, f: F };
+  };
+  var hex = function(bits){
+    var s = '';
+    for (var z = 0; z < bits.length; z += 4) s += ((bits[z] << 3) | (bits[z + 1] << 2) | (bits[z + 2] << 1) | bits[z + 3]).toString(16);
+    return s;
+  };
+  // Colours: 8×8 cells, each red, green and blue to 16 levels.
+  var c8 = cells(8), cs = '', white = 0;
+  for (j = 0; j < 64; j++){
+    cs += Math.round(c8.r[j] / 17).toString(16) + Math.round(c8.g[j] / 17).toString(16) + Math.round(c8.b[j] / 17).toString(16);
+    if (c8.r[j] > 235 && c8.g[j] > 235 && c8.b[j] > 235) white++;
+  }
+  // Almost all white (a white logo, a blank template): nothing to tell it by.
+  if (white >= 58) return null;
+  // Light and dark: the 8×8 lowest frequencies of 32×32 brightness, each
+  // above or below their middle value.
+  var g32 = cells(32), L = new Float64Array(1024), co = [], cosT = [];
+  for (j = 0; j < 1024; j++) L[j] = 0.299 * g32.r[j] + 0.587 * g32.g[j] + 0.114 * g32.b[j];
+  for (k = 0; k < 8; k++){ cosT.push([]); for (x = 0; x < 32; x++) cosT[k].push(Math.cos((2 * x + 1) * k * Math.PI / 64)); }
+  for (var u = 0; u < 8; u++) for (var v = 0; v < 8; v++){
+    var sum = 0;
+    for (y = 0; y < 32; y++){ var cv = cosT[u][y]; for (x = 0; x < 32; x++) sum += L[y * 32 + x] * cv * cosT[v][x]; }
+    co.push(sum);
+  }
+  var rest = co.slice(1).sort(function(a, b){ return a - b; }), mid = (rest[30] + rest[31]) / 2, hb = [0];
+  for (j = 1; j < 64; j++) hb.push(co[j] > mid ? 1 : 0);
+  return { a: Math.round(bw / bh * 1000) / 1000, c: cs, h: hex(hb) };
+}
+function bespokeBadgeHam(a, b){
+  var d = 0;
+  for (var i = 0; i < a.length; i++){
+    var x = parseInt(a.charAt(i), 16) ^ parseInt(b.charAt(i), 16);
+    d += (x & 1) + ((x >> 1) & 1) + ((x >> 2) & 1) + ((x >> 3) & 1);
+  }
+  return d;
+}
+// 0 = the same picture; the bigger, the less alike.
+function bespokeBadgeDistance(p, r){
+  var col = 0;
+  for (var i = 0; i < 64; i++){
+    var dr = parseInt(p.c.charAt(i * 3), 16) - parseInt(r.c.charAt(i * 3), 16);
+    var dg = parseInt(p.c.charAt(i * 3 + 1), 16) - parseInt(r.c.charAt(i * 3 + 1), 16);
+    var db = parseInt(p.c.charAt(i * 3 + 2), 16) - parseInt(r.c.charAt(i * 3 + 2), 16);
+    col += Math.sqrt(dr * dr + dg * dg + db * db);
+  }
+  col = col / 64 / 25.98;
+  // Colours count most: look-alike badges matched in light and dark often
+  // enough, but never in colour. (Shape didn't help: nearly every badge is
+  // round or a shield.)
+  var light = bespokeBadgeHam(p.h, r.h) / 64;
+  var asp = Math.abs(Math.log(p.a / r.a));
+  return col + 0.25 * light + Math.max(0, asp - 0.1);
+}
+// The nearest club in the list: { n: name, d: distance }, or null.
+function bespokeBadgeBest(p, refs){
+  var best = null;
+  for (var i = 0; i < refs.length; i++){
+    var d = bespokeBadgeDistance(p, refs[i]);
+    if (!best || d < best.d) best = { n: refs[i].n, d: d };
+  }
+  return best;
+}
+/* BADGE-PRINT END */
+
+var _bespokeBadgeRefs = null;   // the list, once asked for (a promise)
+var _bespokeBadgeFlags = [];    // badges kept past the warning: { url, file, club }
+function bespokeBadgeRefs(){
+  if (!_bespokeBadgeRefs){
+    var url = window.BespokeConfig && BespokeConfig.badgeCheckUrl;
+    _bespokeBadgeRefs = (!url || !window.fetch) ? Promise.resolve([]) :
+      fetch(url, { credentials: 'same-origin' })
+        .then(function(r){ return r.ok ? r.json() : null; })
+        .then(function(j){ return (j && j.refs) || []; })
+        .catch(function(){ _bespokeBadgeRefs = null; return []; });
+  }
+  return _bespokeBadgeRefs;
+}
+function bespokeBadgePrintFile(file){
+  return new Promise(function(resolve){
+    var url, img = new Image();
+    try { url = URL.createObjectURL(file); } catch (e) { resolve(null); return; }
+    var done = function(v){ try { URL.revokeObjectURL(url); } catch (e) {} resolve(v); };
+    img.onload = function(){
+      try {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        if (!w || !h) return done(null);
+        var s = Math.min(1, 1024 / Math.max(w, h));
+        var cw = Math.max(1, Math.round(w * s)), ch = Math.max(1, Math.round(h * s));
+        var cv = document.createElement('canvas');
+        cv.width = cw; cv.height = ch;
+        var ctx = cv.getContext('2d');
+        ctx.drawImage(img, 0, 0, cw, ch);
+        done(bespokeBadgePrint(ctx.getImageData(0, 0, cw, ch).data, cw, ch));
+      } catch (e) { done(null); }
+    };
+    img.onerror = function(){ done(null); };
+    img.src = url;
+  });
+}
+// Check an upload, then go(club): club is '' when it looked fine (or the
+// check couldn't run), or the club's name when the customer carried on past
+// the warning. "Choose a different badge" never calls go.
+function bespokeBadgeCheck(file, input, go){
+  var gone = false, once = function(club){ if (!gone){ gone = true; go(club); } };
+  setTimeout(function(){ once(''); }, 4000);
+  Promise.all([bespokeBadgePrintFile(file), bespokeBadgeRefs()]).then(function(r){
+    if (gone) return;
+    var best = (r[0] && r[1].length) ? bespokeBadgeBest(r[0], r[1]) : null;
+    if (!best || best.d > BESPOKE_BADGE_LIMIT) return once('');
+    gone = true;
+    bespokeBadgeStop(best.n, input, function(){ go(best.n); });
+  }, function(){ once(''); });
+}
+function bespokeBadgeStop(club, input, carryOn){
+  var old = document.getElementById('bcp-badge-notice');
+  if (old && old.parentNode) old.parentNode.removeChild(old);
+  var back = document.activeElement;
+  var box = document.createElement('div');
+  box.id = 'bcp-badge-notice';
+  box.className = 'bcp-bn-stop';
+  box.setAttribute('role', 'alertdialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-labelledby', 'bcp-bn-title');
+  box.innerHTML =
+    '<div class="bcp-bn-card">' +
+      '<div class="bcp-bn-head">' +
+        '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#E0A33A" stroke-width="1.6" aria-hidden="true"><path d="M10 2.5 18 17H2z" stroke-linejoin="round"/><path d="M10 8v4M10 14.5h.01" stroke-linecap="round"/></svg>' +
+        '<p class="bcp-bn-title" id="bcp-bn-title"></p>' +
+      '</div>' +
+      '<p class="bcp-bn-text"></p>' +
+      '<p class="bcp-bn-yes"></p>' +
+      '<button type="button" class="bcp-bn-ok"></button>' +
+      '<button type="button" class="bcp-bn-cancel"></button>' +
+    '</div>';
+  box.querySelector('.bcp-bn-title').textContent = bespokeT("We've detected a copyright-protected badge");
+  var text = box.querySelector('.bcp-bn-text');
+  var parts = bespokeT('This looks like the %s badge. Orders with copyright-protected badges will be rejected.', '\u0001').split('\u0001');
+  text.appendChild(document.createTextNode(parts[0] || ''));
+  var strong = document.createElement('strong');
+  strong.textContent = club;
+  text.appendChild(strong);
+  text.appendChild(document.createTextNode(parts.slice(1).join(club)));
+  box.querySelector('.bcp-bn-yes').textContent = bespokeT("If this is a mistake and you'd like to continue, click below.");
+  var again = box.querySelector('.bcp-bn-ok'), keep = box.querySelector('.bcp-bn-cancel');
+  again.textContent = bespokeT('Choose a different badge');
+  keep.textContent = bespokeT('This is a mistake, continue');
+  var close = function(){
+    document.removeEventListener('keydown', onKey, true);
+    if (box.parentNode) box.parentNode.removeChild(box);
+    document.documentElement.style.overflow = '';
+    try { if (back && back.focus) back.focus(); } catch (e) {}
+  };
+  // Not kept: the same file can be picked again later and is checked again.
+  var drop = function(){ close(); try { input.value = ''; } catch (e) {} };
+  var onKey = function(e){
+    if (e.key === 'Escape') { e.preventDefault(); drop(); }
+    if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === again ? keep : again).focus(); }
+  };
+  again.addEventListener('click', function(){
+    drop();
+    // Straight to the file window: they've read the copyright notice already.
+    _bespokeBadgeNoticePass = true;
+    input.click();
+    _bespokeBadgeNoticePass = false;
+  });
+  keep.addEventListener('click', function(){ close(); carryOn(); });
+  box.addEventListener('click', function(e){ if (e.target === box) drop(); });
+  document.addEventListener('keydown', onKey, true);
+  document.body.appendChild(box);
+  document.documentElement.style.overflow = 'hidden';
+  again.focus();
+}
+// Clubs of the badges kept past the warning that are still on the design,
+// for the order ("Liverpool FC, Celtic FC"; '' for none).
+function bespokeBadgeFlagsInUse(){
+  var out = [];
+  _bespokeBadgeFlags.forEach(function(f){
+    if (out.indexOf(f.club) !== -1) return;
+    var seen = 0, found = false;
+    (function walk(v, depth){
+      if (found || v == null || depth > 4 || ++seen > 20000) return;
+      if (v === f.url || v === f.file) { found = true; return; }
+      if (typeof v !== 'object' || v.nodeType || (typeof Blob !== 'undefined' && v instanceof Blob)) return;
+      for (var k in v) if (Object.prototype.hasOwnProperty.call(v, k)) walk(v[k], depth + 1);
+    })(window.S, 0);
+    if (found) out.push(f.club);
+  });
+  return out.join(', ');
+}
+
 function handleBadge(e){
   var file=e.target.files[0];if(!file)return;
+  bespokeBadgeCheck(file, e.target, function(club){
+    bespokeUseBadge(file);
+    if (club) _bespokeBadgeFlags.push({ url: S.badgeURL, file: file, club: club });
+  });
+}
+function bespokeUseBadge(file){
   S.badge=file.name; S.badgeURL=URL.createObjectURL(file);
   if (bespokeTagPair()) { bespokeTagInit(); S.tagFiles[S.currentTag].badge = file; }
   // Double-sided: remember THIS face's badge File separately — the single
@@ -10116,6 +10446,9 @@ function _bespokeCommitAddToCart(cfg, btn, insideFace) {
     // Badge
     formData.append('bespoke_badge_url',      badgeData.url      || '');
     formData.append('bespoke_badge_filename', badgeData.filename || '');
+    // A badge kept past the professional club warning: which club it looked
+    // like, so the order is marked for a look before it's made.
+    formData.append('bespoke_badge_flag',     bespokeBadgeFlagsInUse());
 
     // Second badge spot (armbands). The mode is sent for every product so
     // production always sees a definitive answer; url/filename only carry

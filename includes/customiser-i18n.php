@@ -308,6 +308,18 @@ function bespoke_customiser_ui_strings_all() {
 		'Cancel'
 			=> __( 'Cancel', 'bespoke-customiser' ),
 
+		// ── The professional club badge check (after an upload) ──────────
+		"We've detected a copyright-protected badge"
+			=> __( "We've detected a copyright-protected badge", 'bespoke-customiser' ),
+		'This looks like the %s badge. Orders with copyright-protected badges will be rejected.'
+			=> __( 'This looks like the %s badge. Orders with copyright-protected badges will be rejected.', 'bespoke-customiser' ),
+		"If this is a mistake and you'd like to continue, click below."
+			=> __( "If this is a mistake and you'd like to continue, click below.", 'bespoke-customiser' ),
+		'Choose a different badge'
+			=> __( 'Choose a different badge', 'bespoke-customiser' ),
+		'This is a mistake, continue'
+			=> __( 'This is a mistake, continue', 'bespoke-customiser' ),
+
 		// ── Boot stickers: the 20mm upgrade in the sticker menu ──────────
 		'Size'
 			=> __( 'Size', 'bespoke-customiser' ),

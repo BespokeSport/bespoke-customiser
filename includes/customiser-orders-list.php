@@ -125,14 +125,17 @@ function bespoke_orders_list_items_html( $order ) {
 /* Classic orders screen: the column gets the order's ID. */
 add_action( 'manage_shop_order_posts_custom_column', function ( $column, $post_id ) {
 	if ( 'bespoke_items' === $column ) {
-		echo bespoke_orders_list_items_html( wc_get_order( $post_id ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped above.
+		$o = wc_get_order( $post_id );
+		// Other files add warnings above the items (the badge check).
+		echo apply_filters( 'bespoke_orders_list_items_html', bespoke_orders_list_items_html( $o ), $o ); // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped above.
 	}
 }, 20, 2 );
 
 /* Newer orders screen (HPOS): the column gets the order. */
 add_action( 'manage_woocommerce_page_wc-orders_custom_column', function ( $column, $order ) {
 	if ( 'bespoke_items' === $column ) {
-		echo bespoke_orders_list_items_html( $order instanceof WC_Order ? $order : wc_get_order( $order ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped above.
+		$o = $order instanceof WC_Order ? $order : wc_get_order( $order );
+		echo apply_filters( 'bespoke_orders_list_items_html', bespoke_orders_list_items_html( $o ), $o ); // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped above.
 	}
 }, 20, 2 );
 

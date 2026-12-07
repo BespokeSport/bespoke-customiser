@@ -781,7 +781,9 @@ script — and the notice's "Upload my badge" button clicks the input again
 (a real user click, which browsers need before opening a file window).
 It asks every time a badge is uploaded: `_bespokeBadgeNoticePass` lets
 just that one click through. **A new badge upload input must be added to
-`BESPOKE_BADGE_INPUTS`**, or it will skip the notice.
+`BESPOKE_BADGE_INPUTS`**, or it will skip the notice, **and its change
+handler must go through `bespokeBadgeCheck()`** (§6.32), or it will skip the
+professional club check.
 
 ### 6.27 Never write the page's own tags in customiser.html — not even in a comment
 
@@ -1569,6 +1571,9 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.31 — professional club badge check; free home nation boot stickers (7 Dec).** See §6.32. Both are
+  new files (customiser-badge-check.php, customiser-free-stickers.php) plus assets/badge-check.json. The
+  stickers start switched OFF: WooCommerce → Settings → Shipping → Free boot stickers.
 - **1.5.30 — banner second line (4 Dec).** Nick: add, on a new line, that we will try to remove backgrounds from
   uploaded badges. Own element (.bcp-note-line, display:block) so TranslatePress gets it as one whole sentence.
 - **1.5.29 — armband badges bend round the band; banner centred, no icon (4 Dec).** Nick on 1.5.28: "SO much more
@@ -1896,6 +1901,64 @@ the two other BEspoke pixels are empty spares), Conversions API + browser,
 ViewContent, AddToCart and InitiateCheckout all arriving (the customiser's
 AJAX add-to-cart is counted). Purchase last came 13 h before launch — confirm
 it updates on the first real post-launch order.
+
+### 6.32 Professional club badge check, and free home nation boot stickers (1.5.31, 7 Dec 2026)
+
+**Badge check.** People still uploaded Liverpool, Arsenal and so on past the
+copyright notice (§6.26), and refunding them still costs the card fee. Nick
+wanted it automated and free. Every badge upload (`handleBadge`,
+`handleBadge2`) now goes through `bespokeBadgeCheck()` in customiser.html
+before it's used: the picture is fingerprinted in the customer's browser and
+compared with `assets/badge-check.json`. Nothing is sent anywhere.
+
+- The list: Premier League, Championship, League One, League Two and Scottish
+  Premiership clubs of 2025–26 and 2026–27 (107 clubs), two published
+  pictures each (Wikipedia's crest and TheSportsDB's badge), each also read as
+  "saved onto white". The pictures are kept in the NAS folder
+  `BEspokesports Web\BEspoke Customiser\Badge check`, never in the plugin.
+  New season: `node tools/badge-check/fetch-clubs.mjs "<folder>"`, then
+  `fetch-images.mjs "<folder>"` (slow: both sites rate-limit), then
+  `build.mjs "<folder>"`, then `test.mjs "<folder>" [list of grassroots
+  badge files]`.
+- The fingerprint (between `BADGE-PRINT START` / `END`, which the Node tools
+  run too, so keep it plain ES5): background off (see-through pixels, or the
+  edge colour of an opaque picture, flood-filled from the edge), trimmed,
+  then 8×8 colours (4 bits a channel) and a 64-bit hash of 32×32 brightness,
+  plus the aspect. Distance = colour + 0.25 × hash + aspect penalty.
+  `BESPOKE_BADGE_LIMIT` is the cut-off. A shape mask was tried and dropped:
+  nearly every badge is round or a shield, so it matched look-alikes.
+- Tested (test.mjs) against ~440 real badges from Nick's order folders: it
+  caught the professional ones customers had sent (Man City, Arsenal,
+  Tottenham, Liverpool, Portsmouth, Aston Villa, Leeds) and no grassroots
+  badge. Copies of the list's pictures (JPEG on white, small, low quality, on
+  grey) are caught ~99%; a different version of a club's badge often is, not
+  always. A badge on a black background, a photo of a shirt, or a redrawn
+  badge isn't.
+- A match shows the amber box (#bcp-badge-notice.bcp-bn-stop): "Choose a
+  different badge" (clears the input and opens the file window) or "This is
+  a mistake, continue" (Nick's wording). Continuing keeps the badge and
+  records it in `_bespokeBadgeFlags`; at add-to-basket
+  `bespokeBadgeFlagsInUse()` sends the clubs of flagged badges still on the
+  design as `bespoke_badge_flag`, saved as `data.badge_flag`.
+  customiser-badge-check.php shows it as a red box on the order line, an order
+  note, a red line in the Orders list Items column, and a line in the shop's
+  new-order email. If the check can't run (no list, odd file, over 4 s), the
+  badge goes through as before.
+
+**Free boot stickers** (customiser-free-stickers.php). Nick had England,
+Ireland, Scotland and Wales stickers printed to give away. UK orders (the
+shipping country, or billing if not shipping elsewhere) with anything other
+than boot stickers in the basket must choose one nation at checkout ("Your
+free gift"): a pair, one per boot. Orders of boot stickers only, and non-UK
+orders, don't see it (the box is shown or hidden by the country fields, and
+the server checks again). Not advertised (Nick). Saved as
+`_bespoke_free_stickers`; shown as a "FREE boot stickers (a pair)" line in
+the Order summary box and Orders list (via the new `bespoke_order_summary_rows`
+filter), under the shipping address, in both order emails and on the
+customer's order page. Settings: WooCommerce → Settings → Shipping → Free boot
+stickers: Off / Only me (testing: shop managers and admins) / On, and the
+nations on offer (take one off when it runs out). Flags come from
+assets/flags/<Nation>.png.
 
 ## 7. Tooling notes (for you, on the new machine)
 

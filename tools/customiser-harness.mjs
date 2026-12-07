@@ -17,6 +17,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -104,7 +105,7 @@ function page(type, i18n) {
   const config = {
     productId: 1, productType: type,
     inheritMap: { referee_armbands: 'armbands', double_sided_armbands: 'armbands', armbands_predesign: 'armbands', remembrance_armbands: 'armbands', running_tags_themed: 'running_tags', running_tags_id: 'running_tags' },
-    price: '£12.00', ajaxUrl: '/fake-ajax', nonce: 'x', uploadUrl: '', pluginAssetsUrl: '/',
+    price: '£12.00', ajaxUrl: '/fake-ajax', nonce: 'x', uploadUrl: '', pluginAssetsUrl: '/', badgeCheckUrl: '/badge-check.json',
     sizes: [], geometry: {}, geometryIsOwn: false, canEditGeometry: false,
     adminAjaxUrl: '', geometryNonce: '', variations: []
   };
@@ -126,6 +127,14 @@ ${body}
 
 http.createServer((req, res) => {
   const [pathname, query = ''] = req.url.split('?');
+  // The professional club badge list, and pictures to upload in tests (HARNESS_FILES, or the temp folder's bespoke-harness-files).
+  if (pathname === '/badge-check.json' || (pathname.startsWith('/test-files/'))) {
+    const file = pathname === '/badge-check.json' ? path.join(repo, 'assets/badge-check.json')
+      : path.join(process.env.HARNESS_FILES || path.join(os.tmpdir(), 'bespoke-harness-files'), path.basename(decodeURIComponent(pathname)));
+    if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Cache-Control': 'no-store' });
+    return res.end(fs.readFileSync(file));
+  }
   const m = decodeURIComponent(pathname).match(/^\/([a-z0-9_]+)\.html$/i);
   if (!m) { res.writeHead(404); return res.end('try /armbands.html'); }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
