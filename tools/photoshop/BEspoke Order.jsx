@@ -28,6 +28,10 @@
 // folder matches), saves the order and badge there, builds it, saves it and
 // leaves it open, skips any already built, and reports at the end.
 //
+// Shin pads (4 Nov 2026) and shin pad sleeves (8 Dec 2026) build from the
+// shin pad design files in Shin Pads\00 Designs; sleeves then go into Nick's
+// Small / Medium / Large Sleeve sheets in Shin Sleeves (see buildSleeves).
+//
 // Written for Nick's "5cm Armband V5.psd" and "8cm Armband V5.psd", 3 Nov 2026.
 // The order file comes from includes/customiser-photoshop.php.
 
@@ -50,7 +54,23 @@ app.bringToFront();
     var SHIN_SIZE_NAMES = { Small: 'Small 15cm', Medium: 'Medium 17cm', Large: 'Large' };
     var DEFAULT_SHIN_ORDERS = '//DS718/nld/BEspoke/Shin Pads/0 ORDERS';
     // Website design names that differ from the design file's name.
-    var SHIN_ALIASES = { grungearrow: 'arrowgrunge' };
+    var SHIN_ALIASES = { grungearrow: 'arrowgrunge', splat: 'paintsplat' };
+    // Shin pad sleeves print from the shin pad design files, placed into
+    // Nick's sleeve sheets: two groups whose layer masks are the sleeves
+    // (Nick, 8 Dec 2026).
+    var SLEEVE_FILES = {
+        Small: '//DS718/nld/BEspoke/Shin Sleeves/Small Sleeve.psd',
+        Medium: '//DS718/nld/BEspoke/Shin Sleeves/Medium Sleeve.psd',
+        Large: '//DS718/nld/BEspoke/Shin Sleeves/Large Sleeve.psd'
+    };
+    var DEFAULT_SLEEVE_ORDERS = '//DS718/nld/BEspoke/Shin Sleeves/Orders';
+    // Each sleeve (its group's mask) in those sheets, measured 8 Dec 2026,
+    // for when a mask can't be read.
+    var SLEEVE_DEFAULT = {
+        Small: { L: { x0: 440, y0: 295, w: 1358, h: 1890 }, R: { x0: 1796, y0: 295, w: 1358, h: 1890 } },
+        Medium: { L: { x0: 337, y0: 148, w: 1417, h: 2185 }, R: { x0: 1795, y0: 148, w: 1417, h: 2185 } },
+        Large: { L: { x0: 139, y0: 76, w: 1583, h: 2329 }, R: { x0: 1779, y0: 76, w: 1583, h: 2329 } }
+    };
     // Each pad's box in the design files, used when the pad's mask can't be
     // read (measured from "00 Relentless.psd", 4 Nov 2026).
     var PAD_DEFAULT = { L: { x0: 160, y0: 74, w: 1599, h: 2341 }, R: { x0: 1757, y0: 74, w: 1599, h: 2341 } };
@@ -180,20 +200,23 @@ app.bringToFront();
         }
     }
     // Each product files into its own orders folder: armbands into
-    // Armbands\Orders, shin pads into Shin Pads\0 ORDERS.
+    // Armbands\Orders, shin pads into Shin Pads\0 ORDERS, sleeves into
+    // Shin Sleeves\Orders.
     var roots = {};
     function ordersRootFor(kind) {
-        if (roots[kind]) return roots[kind];
-        var shin = kind === 'shinpads';
-        var key = shin ? 'ordersShin' : 'orders';
-        var f = new Folder(onThisPC(settings[key] || (shin ? DEFAULT_SHIN_ORDERS : DEFAULT_ORDERS)));
+        var rootKey = kind || 'armbands';
+        if (roots[rootKey]) return roots[rootKey];
+        var key = 'orders', fallback = DEFAULT_ORDERS, word = 'armband';
+        if (kind === 'shinpads') { key = 'ordersShin'; fallback = DEFAULT_SHIN_ORDERS; word = 'shin pad'; }
+        if (kind === 'sleeves') { key = 'ordersSleeves'; fallback = DEFAULT_SLEEVE_ORDERS; word = 'shin pad sleeve'; }
+        var f = new Folder(onThisPC(settings[key] || fallback));
         if (!f.exists) {
-            f = Folder.selectDialog('Choose your ' + (shin ? 'shin pad' : 'armband') + ' orders folder (the one holding the club folders)');
+            f = Folder.selectDialog('Choose your ' + word + ' orders folder (the one holding the club folders)');
             if (!f) throw new Error('No orders folder was chosen');
         }
         settings[key] = f.fsName;
         writeSettings(settings);
-        return (roots[kind] = f);
+        return (roots[rootKey] = f);
     }
     // Every built file stays open, ready to print (Nick, 3 Nov 2026: closing
     // them in a batch meant finding and opening each one again).
@@ -239,13 +262,16 @@ app.bringToFront();
                 if (filed && builtFile.exists && !madeThisRun[builtFile.fsName]) {
                     notes.push('Already built in ' + decodeURI(folder.name) + ', so skipped');
                 } else {
-                    saved = o.kind === 'shinpads' ? buildShinPads(o, folder, notes) : build(o, folder, notes);
+                    if (o.kind === 'shinpads') saved = buildShinPads(o, folder, notes);
+                    else if (o.kind === 'sleeves') saved = buildSleeves(o, folder, notes);
+                    else saved = build(o, folder, notes);
                     madeThisRun[builtFile.fsName] = true;
                 }
             } catch (e) {
                 notes.push('Stopped: ' + e.message + (e.line ? ' (script line ' + e.line + ')' : ''));
             }
-            var title = o ? (o.order + ' ' + o.club + ': ' + (o.design ? o.design.label : '') + ' ' + sizeText(o) + (o.kind === 'shinpads' ? ' shin pads' : '')) : 'Order';
+            var title = o ? (o.order + ' ' + o.club + ': ' + (o.design ? o.design.label : '') + ' ' + sizeText(o) +
+                (o.kind === 'shinpads' ? ' shin pads' : o.kind === 'sleeves' ? ' sleeves' : '')) : 'Order';
             report.push(title + (saved ? '\n  Saved as ' + saved : '') +
                 (notes.length ? '\n  - ' + notes.join('\n  - ') : '\n  All done.'));
         }
@@ -492,6 +518,169 @@ app.bringToFront();
         return printFile.fsName;
     }
 
+    // ── One pair of shin pad sleeves ─────────────────────────────────────────
+    // Sleeves print from the shin pad design files (Nick, 8 Dec 2026). The
+    // design file is filled in as for shin pads and saved beside the order,
+    // then placed into Nick's sleeve sheet for the size, once in each
+    // sleeve's group: the group's mask is the sleeve. Each pad is scaled
+    // until it fills its sleeve and is centred on it, as in his own sheets
+    // (Small at 85%, Medium at about 93%). The customer placed things on the
+    // preview's sleeve, so each spot is moved onto the part of the pad that
+    // shows in the sleeve.
+    function buildSleeves(order, folder, notes) {
+        var designFile = findShinDesign(order.design);
+        if (!designFile) throw new Error('No design file for "' + order.design.label + '" in ' + onThisPC(SHIN_DESIGNS) + ' (sleeves use the shin pad design files)');
+        var size = SLEEVE_FILES[order.size] ? order.size : 'Large';
+        var sheetFile = new File(onThisPC(SLEEVE_FILES[size]));
+        if (!sheetFile.exists) throw new Error('Cannot find ' + decodeURI(sheetFile.name));
+
+        function step(name, fn) {
+            try { fn(); } catch (e) { notes.push(name + ' went wrong: ' + e.message + (e.line ? ' (script line ' + e.line + ')' : '')); }
+        }
+
+        // The sleeve sheet first: its sleeves say how much of each pad shows.
+        var sdoc = app.open(sheetFile);
+        var printFile = outputFile(order, folder);
+        sdoc.saveAs(printFile, new PhotoshopSaveOptions(), false, Extension.LOWERCASE);
+        var sleeves = sleeveGroups(sdoc, size, notes);
+
+        // The design, filled in as for shin pads.
+        var doc = app.open(designFile);
+        var designOut = freeFile(folder, safeName(order.order + ' ' + order.design.label + ' sleeves design (for ' + size + ')'));
+        doc.saveAs(designOut, new PhotoshopSaveOptions(), false, Extension.LOWERCASE);
+        var res = doc.resolution;
+        step('The colours', function () { colourZones(doc, order, notes); });
+        var tpl = findPadTemplates(doc);
+        var boxes = padBoxes(doc);
+        var files = badgeFiles(order, folder, notes);
+        var sides = ['L', 'R'];
+        for (var s = 0; s < sides.length; s++) {
+            (function (side) {
+                var box = boxes[side];
+                var pad = sleeveToPad((order.pads && order.pads[side]) || {}, box, sleeves[side].box);
+                var word = side === 'L' ? 'left' : 'right';
+                step('The ' + word + ' name', function () { padText(doc, tpl.names[side], pad.name, box, res, notes); });
+                step('The ' + word + ' number', function () { padText(doc, tpl.numbers[side], pad.number, box, res, notes); });
+                step('The ' + word + ' badge', function () { padBadge(doc, tpl.badges[side], pad.badge, box, files, notes, word); });
+            })(sides[s]);
+        }
+        var all = [].concat(tpl.names.L, tpl.names.R, tpl.numbers.L, tpl.numbers.R, tpl.badges.L, tpl.badges.R);
+        for (var a = 0; a < all.length; a++) all[a].visible = false;
+        doc.save();
+        var dW = doc.width.as('px'), dH = doc.height.as('px');
+
+        // Into the sleeve sheet: the left pad in the left sleeve, the right
+        // pad in the right one.
+        app.activeDocument = sdoc;
+        for (var t = 0; t < sides.length; t++) {
+            (function (side) {
+                var word = side === 'L' ? 'left' : 'right';
+                step('The ' + word + ' sleeve', function () { putInSleeve(sdoc, sleeves[side], designOut, boxes[side], dW, dH, notes, word); });
+            })(sides[t]);
+        }
+        if (order.quantity > 1) notes.push('The order is for ' + order.quantity + ' pairs: print this ' + order.quantity + ' times');
+        if (order.positions && order.positions !== 'exact') notes.push('An older order: the right sleeve copies the left sleeve\'s layout, so check it');
+        if (order.notes) notes.push('Customer note: ' + order.notes);
+        sdoc.save();
+        doc.close(SaveOptions.DONOTSAVECHANGES);
+        app.activeDocument = sdoc;
+        return printFile.fsName;
+    }
+
+    // The sheet's two sleeves: the groups whose layer mask is sleeve-sized,
+    // left one first. If the masks can't be read, the groups that hold a
+    // smart object, top first, with the sizes measured on 8 Dec 2026.
+    function sleeveGroups(doc, size, notes) {
+        var found = [], held = [];
+        for (var i = 0; i < doc.layers.length; i++) {
+            var g = doc.layers[i];
+            if (g.typename !== 'LayerSet') continue;
+            var was = g.visible;
+            var b = maskBounds(doc, g);
+            g.visible = was;
+            if (holdsSmart(g)) held.push(g);
+            if (!b) continue;
+            var w = b[2] - b[0], h = b[3] - b[1];
+            if (w > 900 && w < 2200 && h > 1400 && h < 2600) found.push({ group: g, box: { x0: b[0], y0: b[1], w: w, h: h } });
+        }
+        if (found.length < 2) {
+            if (held.length < 2) throw new Error('Cannot find the two sleeves (groups with a sleeve-shaped mask) in this sheet');
+            notes.push('Could not read the sleeve masks, so the usual ' + size + ' sleeve sizes were used: check the fit');
+            return { L: { group: held[0], box: SLEEVE_DEFAULT[size].L }, R: { group: held[1], box: SLEEVE_DEFAULT[size].R } };
+        }
+        found.sort(function (p, q) { return p.box.x0 - q.box.x0; });
+        return { L: found[0], R: found[found.length - 1] };
+    }
+    function holdsSmart(set) {
+        for (var i = 0; i < set.layers.length; i++) {
+            if (set.layers[i].typename !== 'LayerSet' && set.layers[i].kind === LayerKind.SMARTOBJECT) return true;
+        }
+        return false;
+    }
+
+    // How big the pad is in the sleeve: big enough to fill it.
+    function sleeveScale(pad, sleeve) {
+        return Math.max(sleeve.w / pad.w, sleeve.h / pad.h);
+    }
+    // A pad's name, number and badge, moved from fractions of the preview's
+    // sleeve to fractions of the pad: the sleeve shows the middle of the pad.
+    function sleeveToPad(pad, padBox, sleeve) {
+        var k = sleeveScale(padBox, sleeve);
+        var showW = sleeve.w / k / padBox.w, showH = sleeve.h / k / padBox.h;
+        var out = {};
+        var parts = ['name', 'number', 'badge'];
+        for (var i = 0; i < parts.length; i++) {
+            var p = pad[parts[i]];
+            if (!p) { out[parts[i]] = null; continue; }
+            var c = {};
+            for (var key in p) if (p.hasOwnProperty(key)) c[key] = p[key];
+            c.fx = 0.5 + (p.fx - 0.5) * showW;
+            c.fy = 0.5 + (p.fy - 0.5) * showH;
+            c.s = p.s * showW;
+            out[parts[i]] = c;
+        }
+        return out;
+    }
+    // The filled-in design into one sleeve's group, in place of the design
+    // that was there, scaled to fill the sleeve with the pad in the middle.
+    function putInSleeve(doc, sleeve, file, pad, dW, dH, notes, word) {
+        var g = sleeve.group;
+        var old = [];
+        for (var i = 0; i < g.layers.length; i++) {
+            var l = g.layers[i];
+            if (l.typename !== 'LayerSet' && l.visible && l.kind === LayerKind.SMARTOBJECT) old.push(l);
+        }
+        var layer;
+        if (g.layers.length) {
+            var anchor = old.length ? old[0] : g.layers[0];
+            var wasVisible = anchor.visible;
+            doc.activeLayer = anchor;
+            layer = placeFile(file);
+            anchor.visible = wasVisible;
+        } else {
+            doc.activeLayer = g;
+            layer = placeFile(file);
+            layer.move(g, ElementPlacement.INSIDE);
+        }
+        layer.name = decodeURI(file.name).replace(/\.psd$/i, '');
+        for (var o = 0; o < old.length; o++) old[o].remove();
+        if (isBlank(layer)) throw new Error('the design placed as an empty layer');
+
+        // Photoshop places it in the middle of the sheet; its box gives the
+        // size it was placed at (1 for a design file the size of the sheet).
+        var b = pxBounds(layer.bounds);
+        var f = (b[2] - b[0]) / dW;
+        if (Math.abs((b[3] - b[1]) / dH - f) > 0.01) notes.push('The ' + word + ' sleeve: the design file has see-through edges, so check its size and place');
+        var k = sleeveScale(pad, sleeve.box);
+        layer.resize(k / f * 100, k / f * 100, AnchorPosition.MIDDLECENTER);
+        // The pad's middle onto the sleeve's middle.
+        var cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+        var px = cx + k * (pad.x0 + pad.w / 2 - dW / 2);
+        var py = cy + k * (pad.y0 + pad.h / 2 - dH / 2);
+        var box = sleeve.box;
+        layer.translate(new UnitValue(box.x0 + box.w / 2 - px, 'px'), new UnitValue(box.y0 + box.h / 2 - py, 'px'));
+    }
+
     // "00 Relentless.psd" for Relentless. A file that starts with a number
     // wins over one that doesn't ("00 Viper" over an older "Viper").
     function findShinDesign(design) {
@@ -514,7 +703,12 @@ app.bringToFront();
     // A colour layer's name without Photoshop's " copy" / " copy 2" ending:
     // Tramline, Overload, Pivot and Touchline name the left pad's background
     // "BG copy", which once left that pad in the master's colour (4 Nov).
-    function zoneKey(s) { return norm(String(s).replace(/\s+copy(\s+\d+)?\s*$/i, '')); }
+    // "Pattern" and "Pattern 1" are the same layer: the sleeve designs on the
+    // website say "Pattern" where some design files say "Pattern 1" (8 Dec).
+    function zoneKey(s) {
+        var k = norm(String(s).replace(/\s+copy(\s+\d+)?\s*$/i, ''));
+        return k === 'pattern1' ? 'pattern' : k;
+    }
 
     // Each website colour onto every visible layer of that name ("BG",
     // "Pattern 2" …). A colour with no layer is left for Nick, and said so.
@@ -691,10 +885,11 @@ app.bringToFront();
     }
     function psdStem(order) {
         if (order.kind === 'shinpads') return safeName(order.order + ' ' + order.design.label + ' shin pads ' + SHIN_SIZE_NAMES[order.size]);
+        if (order.kind === 'sleeves') return safeName(order.order + ' ' + order.design.label + ' sleeves ' + order.size);
         return safeName(order.order + ' ' + order.design.label + ' ' + order.size_cm + 'cm ' + order.thickness + 'cm band' + (order.inside ? ' double-sided' : ''));
     }
     function sizeText(order) {
-        return order.kind === 'shinpads' ? String(order.size) : order.size_cm + 'cm';
+        return order.kind === 'shinpads' || order.kind === 'sleeves' ? String(order.size) : order.size_cm + 'cm';
     }
     // <folder>/<order> <design> <size>cm <thickness>cm band.psd, never over an existing file
     function outputFile(order, folder) {

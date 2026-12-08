@@ -1571,6 +1571,24 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.35 — shin pad sleeves download for Photoshop (8 Dec).** Nick: sleeves print from the shin pad design
+  files, placed into his sleeve sheets. `bespoke_ps_kind()` gives `shinpad_sleeves` the kind `sleeves`, so the
+  button and Bulk action cover them. The order file is the shin pad one (`bespoke_ps_payload_shinpads( …, 'sleeves' )`)
+  with `kind: sleeves`, `boxes: sleeve`, and each spot as fractions of the preview's SLEEVE: every sleeve design's
+  base is ShinSleeves-Traditional.png, whose coloured part is L x 111.2–591.8 y 184.7–937.8, R x 611.7–1095.5
+  y 183.2–939.3 of 1200 (measured from the live file's alpha, 8 Dec). Zones come from the sleeve design posts
+  ("Pad background" → BG, "Pattern", "Pattern 2" …). The script's buildSleeves() opens
+  `\\DS718\nld\BEspoke\Shin Sleeves\<Small|Medium|Large> Sleeve.psd`, saves it as the print file, reads the two
+  sleeve groups' masks (Small 1358×1890 at x 440 / 1796, y 295; Medium 1417×2185 at x 337 / 1795, y 148; Large
+  1583×2329 at x 139 / 1779, y 76; these are also the fallback), fills in the shin pad design file as for shin pads
+  (saved as "<order> <design> sleeves design (for <size>).psd"), then places that file into each sleeve group in
+  place of the visible smart objects there, scaled so the pad FILLS the sleeve (max of the two ratios: Small 0.849,
+  Medium 0.933, Large 0.995, matching Nick's own sheets) and centred on it. Spots move from sleeve fractions to the
+  part of the pad that shows (sleeveToPad). Filed under `Shin Sleeves\Orders\<club>` (setting `ordersSleeves`).
+  zoneKey() now treats "Pattern 1" as "Pattern"; alias splat → "01 Paint Splat". Six sleeve designs have NO shin pad
+  design file (Stripe, Sniper, Hunter, Finisher, Camo, Arrows): the script stops with "No design file". Paint Splat's
+  layers aren't named BG / Pattern yet. Tested in the stand-in (scratchpad mock-ps-sleeves.mjs / run-sleeves.mjs,
+  PHP in php-wasm sleeve-php-test.mjs), not yet in real Photoshop.
 - **Photoshop script — single downloads filed like bulk ones (8 Dec, script only, plugin unchanged).** Nick
   saves each order's own "Download for Photoshop" file into the Orders folder, so the script built the PSD there.
   Now a one-order file is built where it is only if it sits inside a club folder (inClubFolder(): any folder below

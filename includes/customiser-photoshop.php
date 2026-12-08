@@ -27,6 +27,10 @@
  * Orders before 1.5.4 never saved where the inside's badges and "C" sat, so
  * those use the product's starting spots.
  *
+ * Shin pads (1.5.3) and shin pad sleeves (1.5.35) get the button too; see
+ * "Shin pads" below. Sleeves are built from the shin pad design files,
+ * placed into Nick's Small / Medium / Large Sleeve sheets.
+ *
  * @package BEspoke_Customiser
  */
 
@@ -52,9 +56,10 @@ function bespoke_ps_is_armband( $customisation ) {
 }
 
 /**
- * Which Photoshop build an order line gets: 'armbands', 'shinpads' or ''.
- * Shin pads only as their own product type: sleeves and grip socks are
- * printed differently.
+ * Which Photoshop build an order line gets: 'armbands', 'shinpads',
+ * 'sleeves' or ''. Shin pads and sleeves only as their own product types:
+ * grip socks are printed differently. Sleeves are the shin pad design
+ * files placed into Nick's sleeve sheets (Nick, 8 Dec 2026).
  *
  * @param array $customisation Decoded _bespoke_customisation.
  * @return string
@@ -63,13 +68,18 @@ function bespoke_ps_kind( $customisation ) {
 	if ( bespoke_ps_is_armband( $customisation ) ) {
 		return 'armbands';
 	}
-	return ( (string) ( $customisation['type'] ?? '' ) ) === 'shinpads' ? 'shinpads' : '';
+	$type = (string) ( $customisation['type'] ?? '' );
+	if ( $type === 'shinpads' ) {
+		return 'shinpads';
+	}
+	return $type === 'shinpad_sleeves' ? 'sleeves' : '';
 }
 
 /** The order file for one line, whichever product it is. */
 function bespoke_ps_build_payload( $order, $item, $customisation ) {
-	return bespoke_ps_kind( $customisation ) === 'shinpads'
-		? bespoke_ps_payload_shinpads( $order, $item, $customisation )
+	$kind = bespoke_ps_kind( $customisation );
+	return $kind === 'shinpads' || $kind === 'sleeves'
+		? bespoke_ps_payload_shinpads( $order, $item, $customisation, $kind )
 		: bespoke_ps_payload( $order, $item, $customisation );
 }
 
@@ -120,7 +130,7 @@ function bespoke_ps_export() {
 
 	$customisation = json_decode( (string) $item->get_meta( '_bespoke_customisation' ), true );
 	if ( ! is_array( $customisation ) || bespoke_ps_kind( $customisation ) === '' ) {
-		wp_die( 'This order line is not an armband or shin pads.', 400 );
+		wp_die( 'This order line is not an armband, shin pads or sleeves.', 400 );
 	}
 
 	$payload = bespoke_ps_build_payload( $order, $item, $customisation );
@@ -207,7 +217,7 @@ add_action( 'admin_notices', function () {
 	if ( empty( $_GET['bespoke_ps_none'] ) ) {
 		return;
 	}
-	echo '<div class="notice notice-warning is-dismissible"><p>None of the chosen orders has an armband or shin pads to download for Photoshop.</p></div>';
+	echo '<div class="notice notice-warning is-dismissible"><p>None of the chosen orders has an armband, shin pads or sleeves to download for Photoshop.</p></div>';
 } );
 
 /**
@@ -446,15 +456,31 @@ const BESPOKE_PS_PADS = [
 	'R' => [ 'x0' => 655.5, 'y0' => 181.5, 'x1' => 1092.5, 'y1' => 1004.5 ],
 ];
 
+/* Shin pad sleeves (8 Dec 2026): the preview draws both sleeves from one
+ * base picture that every sleeve design shares, ShinSleeves-Traditional.png;
+ * its coloured part (between the white cuffs) is the printed part. Measured
+ * from the live file's see-through edges, 8 Dec 2026. A spot goes out as
+ * fractions of its own sleeve, the same way as a pad; the script works out
+ * where that lands on the design file once it knows the sleeve sheet. */
+const BESPOKE_PS_SLEEVES = [
+	'L' => [ 'x0' => 111.2, 'y0' => 184.7, 'x1' => 591.8,  'y1' => 937.8 ],
+	'R' => [ 'x0' => 611.7, 'y0' => 183.2, 'x1' => 1095.5, 'y1' => 939.3 ],
+];
+
 /**
- * Everything the script needs for one pair of shin pads.
+ * Everything the script needs for one pair of shin pads, or of sleeves.
  *
  * @param WC_Order              $order
  * @param WC_Order_Item_Product $item
  * @param array                 $customisation
+ * @param string                $kind 'shinpads' or 'sleeves'.
  * @return array
  */
-function bespoke_ps_payload_shinpads( $order, $item, $customisation ) {
+function bespoke_ps_payload_shinpads( $order, $item, $customisation, $kind = 'shinpads' ) {
+	$sleeves = $kind === 'sleeves';
+	$boxes   = $sleeves ? BESPOKE_PS_SLEEVES : BESPOKE_PS_PADS;
+	// Sizes when the order has none: each product's own starting sizes.
+	$def_size = $sleeves ? [ 'badge' => 290, 'name' => 90, 'number' => 155 ] : [ 'badge' => 210, 'name' => 90, 'number' => 155 ];
 	$d       = (array) ( $customisation['data'] ?? [] );
 	$colours = (array) ( $d['colours'] ?? [] );
 	$hidden  = (array) ( $d['hidden_elements'] ?? [] );
@@ -486,12 +512,12 @@ function bespoke_ps_payload_shinpads( $order, $item, $customisation ) {
 		'nameL'  => [ 'x' => (float) ( $pos['name']['x'] ?? 330 ), 'y' => (float) ( $pos['name']['y'] ?? 700 ) ],
 		'numL'   => [ 'x' => (float) ( $pos['number']['x'] ?? 330 ), 'y' => (float) ( $pos['number']['y'] ?? 820 ) ],
 	];
-	$spot = function ( $key ) use ( $all, $left_spot ) {
+	$spot = function ( $key ) use ( $all, $left_spot, $boxes ) {
 		if ( isset( $all[ $key ]['x'], $all[ $key ]['y'] ) ) {
 			return [ 'x' => (float) $all[ $key ]['x'], 'y' => (float) $all[ $key ]['y'] ];
 		}
 		$l    = $left_spot[ substr( $key, 0, -1 ) . 'L' ];
-		$move = substr( $key, -1 ) === 'R' ? BESPOKE_PS_PADS['R']['x0'] - BESPOKE_PS_PADS['L']['x0'] : 0;
+		$move = substr( $key, -1 ) === 'R' ? $boxes['R']['x0'] - $boxes['L']['x0'] : 0;
 		return [ 'x' => $l['x'] + $move, 'y' => $l['y'] ];
 	};
 
@@ -508,7 +534,7 @@ function bespoke_ps_payload_shinpads( $order, $item, $customisation ) {
 			$p           = $spot( 'name' . $side );
 			$pad['name'] = array_merge(
 				[ 'text' => $words, 'font' => (string) ( $d['fonts']['name'] ?? '' ), 'colour' => (string) ( $colours['name_text'] ?? '' ), 'rotation' => round( (float) ( $rot[ 'name' . $side ] ?? 0 ), 1 ) ],
-				bespoke_ps_pad_place( $side, $p['x'], $p['y'], (float) ( $pos['name']['size'] ?? 90 ) )
+				bespoke_ps_pad_place( $side, $p['x'], $p['y'], (float) ( $pos['name']['size'] ?? $def_size['name'] ), $boxes )
 			);
 		}
 		$number = (string) ( $d[ $word ]['number'] ?? '' );
@@ -516,14 +542,14 @@ function bespoke_ps_payload_shinpads( $order, $item, $customisation ) {
 			$p             = $spot( 'num' . $side );
 			$pad['number'] = array_merge(
 				[ 'text' => $number, 'font' => (string) ( $d['fonts']['number'] ?? '' ), 'colour' => (string) ( $colours['number_text'] ?? '' ), 'rotation' => round( (float) ( $rot[ 'num' . $side ] ?? 0 ), 1 ) ],
-				bespoke_ps_pad_place( $side, $p['x'], $p['y'], (float) ( $pos['number']['size'] ?? 155 ) )
+				bespoke_ps_pad_place( $side, $p['x'], $p['y'], (float) ( $pos['number']['size'] ?? $def_size['number'] ), $boxes )
 			);
 		}
 		if ( isset( $images['club'] ) && ! in_array( 'badge' . $side, $hidden, true ) ) {
 			$p            = $spot( 'badge' . $side );
 			$pad['badge'] = array_merge(
 				[ 'image' => 'club', 'rotation' => round( (float) ( $rot[ 'badge' . $side ] ?? 0 ), 1 ) ],
-				bespoke_ps_pad_place( $side, $p['x'], $p['y'], (float) ( $badge['size'] ?? 210 ) )
+				bespoke_ps_pad_place( $side, $p['x'], $p['y'], (float) ( $badge['size'] ?? $def_size['badge'] ), $boxes )
 			);
 		}
 		$pads[ $side ] = $pad;
@@ -531,7 +557,9 @@ function bespoke_ps_payload_shinpads( $order, $item, $customisation ) {
 
 	return [
 		'format'    => 'bespoke-photoshop-1',
-		'kind'      => 'shinpads',
+		'kind'      => $sleeves ? 'sleeves' : 'shinpads',
+		// Sleeves: spots are fractions of the preview's sleeve, not a pad.
+		'boxes'     => $sleeves ? 'sleeve' : 'pad',
 		'made'      => gmdate( 'c' ),
 		'order'     => (string) $order->get_order_number(),
 		'item_id'   => (int) $item->get_id(),
@@ -552,9 +580,9 @@ function bespoke_ps_payload_shinpads( $order, $item, $customisation ) {
 	];
 }
 
-/** A spot on pad L or R → fractions of that pad (see above). */
-function bespoke_ps_pad_place( $side, $x, $y, $size ) {
-	$p = BESPOKE_PS_PADS[ $side ];
+/** A spot on pad (or sleeve) L or R → fractions of that pad (see above). */
+function bespoke_ps_pad_place( $side, $x, $y, $size, $boxes = BESPOKE_PS_PADS ) {
+	$p = $boxes[ $side ];
 	$w = $p['x1'] - $p['x0'];
 	$h = $p['y1'] - $p['y0'];
 	return [
