@@ -1571,6 +1571,12 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.33 — sticker box fixed on the live checkout (8 Dec).** See §6.32. On live, 1.5.32's box broke
+  the page: tiles scattered, the box's border wrapped round the billing details, the order summary
+  dropped to the bottom, and picks didn't highlight. Cause: the checkout floats billing left and the
+  summary right (the box sat between them), and the checkout is an Elementor text widget that runs
+  wpautop (a <br> between every radio and label). Box now inside the billing column, one-line
+  markup, radio inside its label, CSS/JS in the footer. Checked on the live page in Chrome.
 - **1.5.32 — big European clubs in the badge check; sticker box tweaks (8 Dec).** See §6.32. Nick's
   answers before installing 1.5.31: the badge list adds 38 big European clubs (Real Madrid,
   Barcelona, Bayern, PSG, Juventus…, listed in tools/badge-check/extra-clubs.json). Sticker box:
@@ -1977,7 +1983,25 @@ assets/flags/<Nation>.png.
   dashed, "Out of stock", its radio disabled, and refused by the server if
   posted anyway. If every nation is out of stock the box doesn't appear.
   The tiles are now the plugin's own markup (not woocommerce_form_field), so a
-  single option can be disabled; 5 across on a computer, 3 across on a phone.
+  single option can be disabled.
+
+**1.5.33 (8 Dec 2026): the live checkout's two traps.** Anything printed on
+the checkout must allow for both:
+- `#customer_details` floats left and `#order_review_heading` / `#order_review`
+  float right. Output from `woocommerce_checkout_after_customer_details` (or
+  any hook between them) lands between the floats: its border/background
+  wraps round the billing column and the summary drops below it. The box now
+  uses `woocommerce_after_checkout_billing_form` (inside the billing column).
+- The checkout page is an Elementor text widget, so the whole checkout goes
+  through wpautop: every newline in our HTML becomes `<br>`, loose inline
+  content gets `<p>`, and `<style>`/`<script>` get wrapped too (WooCommerce's
+  own "ship to a different address" label already carries a `<br>`). So:
+  print markup as one line, give grid items their own `<div>`, never rely on
+  `input + label` (the radio is inside its label; picked state is a JS class
+  plus `:has()`), hide stray `br`/empty `p` inside the box, and print CSS/JS
+  in `wp_footer` (flagged by `$GLOBALS['bespoke_free_stickers_shown']`).
+  3 tiles across (3 + 2) in the billing column and on phones; 4 nations = 4
+  across, 2 on phones.
 
 ## 7. Tooling notes (for you, on the new machine)
 

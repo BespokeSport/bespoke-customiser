@@ -86,79 +86,125 @@ function bespoke_free_stickers_country( array $data ) {
 	return strtoupper( (string) ( $ship ? ( $data['shipping_country'] ?? '' ) : ( $data['billing_country'] ?? '' ) ) );
 }
 
-/* The choice, below the address boxes. Shown or hidden by the country picked. */
-add_action( 'woocommerce_checkout_after_customer_details', function () {
+/*
+ * The choice, inside the billing column under the address. Shown or hidden by
+ * the country picked.
+ *
+ * Two things about Nick's checkout page (found live, 8 Dec 2026):
+ *  - It floats the billing column left and the order summary right. 1.5.32
+ *    put the box BETWEEN them (woocommerce_checkout_after_customer_details):
+ *    its border wrapped round the billing details and the summary dropped to
+ *    the bottom. Inside the billing column it can't do that.
+ *  - The checkout is an Elementor text widget, which runs wpautop over
+ *    everything: each line break becomes a <br> and loose inline content gets
+ *    a <p>. A <br> between each radio and its label made extra grid cells
+ *    (tiles all over the place) and broke "input:checked + label" (no
+ *    highlight, so it looked unclickable). So the markup is ONE line, each
+ *    tile has its own <div> (wpautop may slip a <p> in; the CSS allows for
+ *    it), the radio sits INSIDE its label, and the CSS and script are printed
+ *    in the footer, away from wpautop.
+ */
+$GLOBALS['bespoke_free_stickers_shown'] = false;
+
+add_action( 'woocommerce_after_checkout_billing_form', function () {
 	if ( ! bespoke_free_stickers_offered() ) {
 		return;
 	}
+	$GLOBALS['bespoke_free_stickers_shown'] = true;
 	// In stock first, then the ones out of stock (greyed out, can't be picked).
 	$in      = bespoke_free_stickers_in_stock();
 	$choices = array_merge( $in, array_values( array_diff( bespoke_free_stickers_choices(), $in ) ) );
-	$cols    = min( 5, count( $choices ) );
-	$phone   = count( $choices ) > 4 ? 3 : 2;
+	$n       = count( $choices );
+	$cols    = $n <= 4 ? $n : 3;
+	$phone   = 4 === $n ? 2 : min( 3, $n );
 	$picked  = isset( $_POST['bespoke_free_stickers'] ) ? sanitize_text_field( wp_unslash( $_POST['bespoke_free_stickers'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+
+	$h = '<div id="bespoke-free-stickers" class="bespoke-free-stickers" style="display:none;">'
+		. '<h3>' . esc_html__( 'Your free gift', 'bespoke-customiser' ) . '</h3>'
+		. '<div class="bfs-intro">' . esc_html__( 'Thank you for your order. Choose a free pair of boot stickers, whilst stock lasts.', 'bespoke-customiser' ) . '</div>'
+		. '<div class="bfs-label" id="bfs-label">' . esc_html__( 'Your home nation', 'bespoke-customiser' ) . '&nbsp;<abbr class="required" title="' . esc_attr__( 'required', 'bespoke-customiser' ) . '">*</abbr></div>'
+		. '<div class="bfs-tiles bfs-cols-' . (int) $cols . ' bfs-phone-' . (int) $phone . '" id="bespoke_free_stickers_field" role="radiogroup" aria-labelledby="bfs-label">';
+	foreach ( $choices as $c ) {
+		$out  = ! in_array( $c, $in, true );
+		$on   = ! $out && $picked === $c;
+		$flag = file_exists( BESPOKE_PLUGIN_DIR . 'assets/flags/' . $c . '.png' ) ? BESPOKE_PLUGIN_URL . 'assets/flags/' . rawurlencode( $c ) . '.png' : '';
+		$h   .= '<div class="bfs-cell"><label class="bfs-tile' . ( $out ? ' bfs-out' : '' ) . ( $on ? ' is-picked' : '' ) . '">'
+			. '<input type="radio" class="bfs-radio" name="bespoke_free_stickers" value="' . esc_attr( $c ) . '"' . ( $on ? ' checked="checked"' : '' ) . ( $out ? ' disabled="disabled"' : '' ) . '>'
+			. '<span class="bfs-flag"' . ( $flag ? ' style="background-image:url(' . esc_url( $flag ) . ');"' : '' ) . '></span>'
+			. '<span class="bfs-name">' . esc_html( $c ) . '</span>'
+			. ( $out ? '<span class="bfs-stock">' . esc_html__( 'Out of stock', 'bespoke-customiser' ) . '</span>' : '' )
+			. '</label></div>';
+	}
+	$h .= '</div></div>';
+	echo $h; // phpcs:ignore WordPress.Security.EscapeOutput -- every part escaped above
+} );
+
+/* The box's look and behaviour, in the footer (out of reach of wpautop). */
+add_action( 'wp_footer', function () {
+	if ( empty( $GLOBALS['bespoke_free_stickers_shown'] ) ) {
+		return;
+	}
 	?>
-	<div id="bespoke-free-stickers" class="bespoke-free-stickers" style="display:none;">
-		<h3><?php esc_html_e( 'Your free gift', 'bespoke-customiser' ); ?></h3>
-		<p class="bfs-intro"><?php esc_html_e( 'Thank you for your order. Choose a free pair of boot stickers, whilst stock lasts.', 'bespoke-customiser' ); ?></p>
-		<p class="form-row form-row-wide bfs-row" id="bespoke_free_stickers_field">
-			<span class="bfs-label" id="bfs-label"><?php esc_html_e( 'Your home nation', 'bespoke-customiser' ); ?>&nbsp;<abbr class="required" title="<?php esc_attr_e( 'required', 'bespoke-customiser' ); ?>">*</abbr></span>
-			<span class="bfs-tiles" role="radiogroup" aria-labelledby="bfs-label" style="--bfs-cols:<?php echo (int) $cols; ?>;--bfs-cols-phone:<?php echo (int) $phone; ?>;">
-			<?php foreach ( $choices as $c ) :
-				$id   = 'bespoke_free_stickers_' . sanitize_title( $c );
-				$out  = ! in_array( $c, $in, true );
-				$flag = file_exists( BESPOKE_PLUGIN_DIR . 'assets/flags/' . $c . '.png' ) ? BESPOKE_PLUGIN_URL . 'assets/flags/' . rawurlencode( $c ) . '.png' : '';
-				?>
-				<input type="radio" class="input-radio" name="bespoke_free_stickers" id="<?php echo esc_attr( $id ); ?>" value="<?php echo esc_attr( $c ); ?>"<?php checked( ! $out && $picked === $c ); ?><?php disabled( $out ); ?>>
-				<label for="<?php echo esc_attr( $id ); ?>" class="radio<?php echo $out ? ' bfs-out' : ''; ?>">
-					<span class="bfs-flag"<?php echo $flag ? ' style="background-image:url(&quot;' . esc_url( $flag ) . '&quot;);"' : ''; ?>></span>
-					<span class="bfs-name"><?php echo esc_html( $c ); ?></span>
-					<?php if ( $out ) : ?><span class="bfs-stock"><?php esc_html_e( 'Out of stock', 'bespoke-customiser' ); ?></span><?php endif; ?>
-				</label>
-			<?php endforeach; ?>
-			</span>
-		</p>
-	</div>
-	<style>
-	#bespoke-free-stickers{margin:24px 0 8px;padding:18px 20px;border:1px solid rgba(93,202,165,.55);border-radius:12px;background:rgba(93,202,165,.06);}
-	#bespoke-free-stickers h3{margin:0 0 4px;}
-	#bespoke-free-stickers .bfs-intro{margin:0 0 12px;opacity:.85;}
-	#bespoke-free-stickers .bfs-row{margin:0;padding:0;}
-	#bespoke-free-stickers .bfs-label{display:block;margin-bottom:8px;font-weight:600;}
-	#bespoke-free-stickers .bfs-tiles{display:grid;grid-template-columns:repeat(var(--bfs-cols,4),minmax(0,1fr));gap:10px;}
-	@media (max-width:600px){#bespoke-free-stickers .bfs-tiles{grid-template-columns:repeat(var(--bfs-cols-phone,2),minmax(0,1fr));}}
-	#bespoke-free-stickers .bfs-tiles input.input-radio{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none;}
-	#bespoke-free-stickers .bfs-tiles label.radio{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0;padding:12px 6px;border:2px solid rgba(255,255,255,.18);border-radius:10px;cursor:pointer;text-align:center;font-weight:600;line-height:1.2;}
-	#bespoke-free-stickers .bfs-flag{display:block;width:64px;height:40px;border-radius:4px;background:rgba(255,255,255,.12) center/cover no-repeat;box-shadow:0 0 0 1px rgba(0,0,0,.15);}
-	#bespoke-free-stickers .bfs-tiles input.input-radio:checked + label.radio{border-color:#5dcaa5;background:rgba(93,202,165,.14);}
-	#bespoke-free-stickers .bfs-tiles input.input-radio:focus-visible + label.radio{outline:2px solid #5dcaa5;outline-offset:2px;}
-	#bespoke-free-stickers .bfs-tiles label.radio.bfs-out{cursor:not-allowed;border-style:dashed;border-color:rgba(255,255,255,.14);}
-	#bespoke-free-stickers .bfs-out .bfs-flag{filter:grayscale(1);opacity:.4;}
-	#bespoke-free-stickers .bfs-out .bfs-name{opacity:.5;}
-	#bespoke-free-stickers .bfs-stock{margin-top:-2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.85;}
-	</style>
-	<script>
-	(function () {
-		function country() {
-			var ship = document.getElementById('ship-to-different-address-checkbox');
-			var el = document.getElementById(ship && ship.checked ? 'shipping_country' : 'billing_country');
-			return el ? String(el.value || '').toUpperCase() : '';
+<style id="bespoke-free-stickers-css">
+#bespoke-free-stickers{clear:both;margin:24px 0 8px;padding:18px 20px;border:1px solid rgba(93,202,165,.55);border-radius:12px;background:rgba(93,202,165,.06);}
+#bespoke-free-stickers br{display:none;}
+#bespoke-free-stickers p{margin:0;padding:0;}
+#bespoke-free-stickers p:empty{display:none;}
+#bespoke-free-stickers h3{margin:0 0 4px;}
+#bespoke-free-stickers .bfs-intro{margin:0 0 14px;opacity:.85;}
+#bespoke-free-stickers .bfs-label{margin:0 0 8px;font-weight:600;}
+#bespoke-free-stickers .bfs-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+#bespoke-free-stickers .bfs-tiles.bfs-cols-1{grid-template-columns:minmax(0,1fr);}
+#bespoke-free-stickers .bfs-tiles.bfs-cols-2{grid-template-columns:repeat(2,minmax(0,1fr));}
+#bespoke-free-stickers .bfs-tiles.bfs-cols-4{grid-template-columns:repeat(4,minmax(0,1fr));}
+@media (max-width:600px){
+#bespoke-free-stickers .bfs-tiles.bfs-phone-1{grid-template-columns:minmax(0,1fr);}
+#bespoke-free-stickers .bfs-tiles.bfs-phone-2{grid-template-columns:repeat(2,minmax(0,1fr));}
+#bespoke-free-stickers .bfs-tiles.bfs-phone-3{grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+#bespoke-free-stickers .bfs-cell,#bespoke-free-stickers .bfs-cell>p{height:100%;margin:0;padding:0;}
+#bespoke-free-stickers label.bfs-tile{position:relative;box-sizing:border-box;height:100%;display:flex;flex-direction:column;align-items:center;gap:8px;margin:0;padding:12px 6px;border:2px solid rgba(255,255,255,.18);border-radius:10px;cursor:pointer;text-align:center;font-weight:600;line-height:1.2;}
+#bespoke-free-stickers input.bfs-radio{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none;}
+#bespoke-free-stickers .bfs-flag{display:block;flex:none;width:64px;height:40px;border-radius:4px;background:rgba(255,255,255,.12) center/cover no-repeat;box-shadow:0 0 0 1px rgba(0,0,0,.15);}
+#bespoke-free-stickers label.bfs-tile.is-picked,#bespoke-free-stickers label.bfs-tile:has(input:checked){border-color:#5dcaa5;background:rgba(93,202,165,.14);}
+#bespoke-free-stickers label.bfs-tile:has(input:focus-visible){outline:2px solid #5dcaa5;outline-offset:2px;}
+#bespoke-free-stickers label.bfs-tile.bfs-out{cursor:not-allowed;border-style:dashed;border-color:rgba(255,255,255,.14);background:none;}
+#bespoke-free-stickers .bfs-out .bfs-flag{filter:grayscale(1);opacity:.4;}
+#bespoke-free-stickers .bfs-out .bfs-name{opacity:.5;}
+#bespoke-free-stickers .bfs-stock{margin-top:-2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.85;}
+</style>
+<script id="bespoke-free-stickers-js">
+(function () {
+	var box = document.getElementById('bespoke-free-stickers');
+	if (!box) return;
+	function country() {
+		var ship = document.getElementById('ship-to-different-address-checkbox');
+		var el = document.getElementById(ship && ship.checked ? 'shipping_country' : 'billing_country');
+		return el ? String(el.value || '').toUpperCase() : '';
+	}
+	function sync() {
+		box.style.display = country() === 'GB' ? '' : 'none';
+	}
+	function mark() {
+		var tiles = box.querySelectorAll('label.bfs-tile');
+		for (var i = 0; i < tiles.length; i++) {
+			var r = tiles[i].querySelector('input.bfs-radio');
+			tiles[i].classList.toggle('is-picked', !!(r && r.checked));
 		}
-		function sync() {
-			var box = document.getElementById('bespoke-free-stickers');
-			if (box) box.style.display = country() === 'GB' ? '' : 'none';
-		}
-		document.addEventListener('change', function (e) {
-			var id = e.target && e.target.id;
-			if (id === 'billing_country' || id === 'shipping_country' || id === 'ship-to-different-address-checkbox') sync();
-		});
-		if (window.jQuery) {
-			jQuery(document.body).on('updated_checkout', sync);
-			jQuery(document).on('change', '#billing_country, #shipping_country', sync);
-		}
-		sync();
-	})();
-	</script>
+	}
+	box.addEventListener('change', mark);
+	document.addEventListener('change', function (e) {
+		var id = e.target && e.target.id;
+		if (id === 'billing_country' || id === 'shipping_country' || id === 'ship-to-different-address-checkbox') sync();
+	});
+	if (window.jQuery) {
+		jQuery(document.body).on('updated_checkout', sync);
+		jQuery(document).on('change', '#billing_country, #shipping_country', sync);
+	}
+	sync();
+	mark();
+})();
+</script>
 	<?php
 } );
 
