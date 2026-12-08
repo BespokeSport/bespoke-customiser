@@ -30,7 +30,7 @@ for (const c of clubs) {
 }
 const out = fileURLToPath(new URL('../../assets/badge-check.json', import.meta.url));
 writeFileSync(out, JSON.stringify({
-  about: 'Fingerprints of professional club badges (Premier League, Championship, League One, League Two, Scottish Premiership). See includes/customiser-badge-check.php.',
+  about: 'Fingerprints of professional club badges (Premier League, Championship, League One, League Two, Scottish Premiership, and the big European clubs in tools/badge-check/extra-clubs.json). See includes/customiser-badge-check.php.',
   built: new Date().toISOString().slice(0, 10),
   clubs: clubs.length,
   refs,

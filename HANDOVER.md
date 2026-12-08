@@ -1571,6 +1571,11 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.32 — big European clubs in the badge check; sticker box tweaks (8 Dec).** See §6.32. Nick's
+  answers before installing 1.5.31: the badge list adds 38 big European clubs (Real Madrid,
+  Barcelona, Bayern, PSG, Juventus…, listed in tools/badge-check/extra-clubs.json). Sticker box:
+  "one for each boot" → "whilst stock lasts"; Northern Ireland added as a tile marked "Out of stock"
+  (new setting; Nick has none printed yet). Mixed baskets with boot stickers still get the freebie.
 - **1.5.31 — professional club badge check; free home nation boot stickers (7 Dec).** See §6.32. Both are
   new files (customiser-badge-check.php, customiser-free-stickers.php) plus assets/badge-check.json. The
   stickers start switched OFF: WooCommerce → Settings → Shipping → Free boot stickers.
@@ -1959,6 +1964,20 @@ customer's order page. Settings: WooCommerce → Settings → Shipping → Free 
 stickers: Off / Only me (testing: shop managers and admins) / On, and the
 nations on offer (take one off when it runs out). Flags come from
 assets/flags/<Nation>.png.
+
+**1.5.32 changes (8 Dec 2026).**
+- Badge list: big European clubs from `tools/badge-check/extra-clubs.json`
+  (each with its own customer-facing name, slug, TheSportsDB spellings and
+  country). fetch-images.mjs merges that file into clubs.json on every run, so
+  a new season's fetch-clubs.mjs doesn't lose them. Add or remove clubs there.
+- Stickers: the intro now says "whilst stock lasts". Nick's Ireland stickers
+  are the tricolour; he has no Northern Ireland ones yet, so Northern Ireland
+  is on offer but in the new "Out of stock" setting
+  (`bespoke_free_stickers_out`, default "Northern Ireland"): shown last, greyed,
+  dashed, "Out of stock", its radio disabled, and refused by the server if
+  posted anyway. If every nation is out of stock the box doesn't appear.
+  The tiles are now the plugin's own markup (not woocommerce_form_field), so a
+  single option can be disabled; 5 across on a computer, 3 across on a phone.
 
 ## 7. Tooling notes (for you, on the new machine)
 

@@ -8,6 +8,7 @@
 // limits how fast it answers, so its half is slow (minutes, not seconds).
 // clubs.json is updated with each club's name, slug and pictures as it goes.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 const dir = (process.argv[2] || '').replace(/\\/g, '/').replace(/\/$/, '');
 if (!dir || !existsSync(dir + '/clubs.json')) { console.error('Usage: node tools/badge-check/fetch-images.mjs "<folder with clubs.json>"'); process.exit(1); }
 const UA = { 'User-Agent': 'badge-reference-builder/1.0' };
@@ -33,13 +34,21 @@ async function getFile(u, to) {
   }
   return false;
 }
-const slug = (s) => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const clubs = JSON.parse(readFileSync(dir + '/clubs.json', 'utf8'));
+// Clubs outside the five leagues (the big European ones, Nick 8 Dec 2026):
+// extra-clubs.json, added here so a new season's fetch-clubs.mjs keeps them.
+// Each gives its own name, slug, TheSportsDB spellings and country.
+const extraFile = fileURLToPath(new URL('./extra-clubs.json', import.meta.url));
+for (const x of JSON.parse(readFileSync(extraFile, 'utf8'))) {
+  const had = clubs.find(c => c.title === x.title);
+  if (had) Object.assign(had, x); else clubs.push({ ...x, leagues: ['Europe'] });
+}
 const save = () => writeFileSync(dir + '/clubs.json', JSON.stringify(clubs, null, 1));
 for (const c of clubs) {
-  c.slug = slug(c.title.replace(/\s+(A\.)?F\.C\.$/, ''));
+  c.slug = c.slug || slug(c.title.replace(/\s+(A\.)?F\.C\.$/, ''));
   // How a customer knows it: "Liverpool FC", "AFC Bournemouth", "Hull City AFC".
-  c.name = c.title.replace(/ A\.F\.C\.$/, ' AFC').replace(/ F\.C\.$/, ' FC');
+  c.name = c.name || c.title.replace(/ A\.F\.C\.$/, ' AFC').replace(/ F\.C\.$/, ' FC');
   const w = 'wiki/' + c.slug + '.png', t = 'tsdb/' + c.slug + '.png';
   if (existsSync(dir + '/' + w)) c.wiki = w;
   if (existsSync(dir + '/' + t)) c.tsdb = t;
@@ -70,13 +79,19 @@ for (let i = 0; i < needWiki.length; i += 40) {
 const ALIASES = { 'Brighton & Hove Albion F.C.': ['Brighton and Hove Albion', 'Brighton'], 'Nottingham Forest F.C.': ["Nott'm Forest", 'Nottingham'], 'AFC Wimbledon': ['AFC Wimbledon'], 'Milton Keynes Dons F.C.': ['MK Dons'] };
 for (const c of clubs.filter(x => !x.tsdb)) {
   const plain = c.title.replace(/\s+(A\.)?F\.C\.$/, '');
-  const tries = [...new Set([...(ALIASES[c.title] || []), plain, plain.replace(/^AFC /, ''), c.name])];
+  const tries = [...new Set([...(c.search || ALIASES[c.title] || []), plain, plain.replace(/^AFC /, ''), c.name])];
+  const home = new RegExp('^(' + (c.country || 'England|Scotland|Wales') + ')$');
   let found = null;
   for (const q of tries) {
     const j = JSON.parse(await getText('https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=' + encodeURIComponent(q)));
     await sleep(8000);
     const teams = ((j && j.teams) || []).filter(t => t.strSport === 'Soccer' && (t.strGender || 'Male') === 'Male' && t.strBadge);
-    found = teams.find(t => /England|Scotland|Wales/.test(t.strCountry || '')) || null;
+    // Only a team whose own name shares a word with the club: the free search
+    // answers "Paris SG" with Torcy. The exact name first.
+    const words = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(w => w.length > 2 && !/^(the|club|football|afc|fc|cf|sc|united|city|town|rovers|athletic|county|real)$/.test(w));
+    const ours = new Set(words([c.title, c.name, ...tries].join(' ')));
+    const local = teams.filter(t => home.test(t.strCountry || '') && words(t.strTeam).some(w => ours.has(w)));
+    found = local.find(t => String(t.strTeam).toLowerCase() === q.toLowerCase()) || local[0] || null;
     if (found) break;
   }
   if (found && await getFile(found.strBadge, dir + '/tsdb/' + c.slug + '.png')) { c.tsdb = 'tsdb/' + c.slug + '.png'; c.tsdbTeam = found.strTeam; }
