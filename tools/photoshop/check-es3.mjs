@@ -1,9 +1,10 @@
-// Checks "BEspoke Order.jsx" against the old JavaScript (ES3) that Photoshop's
+// Checks "BEspoke Order.jsx" (or the script named) against the old JavaScript (ES3) that Photoshop's
 // ExtendScript runs. Node accepts newer JavaScript, so a plain syntax check
 // missed `var final` (a reserved word in ES3), which stopped the script in
 // Photoshop on 4 Nov 2026. Run before every copy to the NAS:
 //
 //   node tools/photoshop/check-es3.mjs
+//   node tools/photoshop/check-es3.mjs "tools/illustrator/BEspoke Boot Stickers.jsx"
 //
 // Needs the `acorn` package (npm i acorn) somewhere Node can find it.
 import { readFileSync } from 'node:fs';
@@ -19,8 +20,8 @@ try {
   process.exit(2);
 }
 
-const file = fileURLToPath(new URL('BEspoke Order.jsx', import.meta.url));
-// "#target photoshop" is ExtendScript's own line, not JavaScript.
+const file = process.argv[2] || fileURLToPath(new URL('BEspoke Order.jsx', import.meta.url));
+// "#target photoshop" (or illustrator) is ExtendScript's own line, not JavaScript.
 const src = readFileSync(file, 'utf8').replace(/^#target.*$/m, '');
 
 let failed = false;
@@ -47,5 +48,5 @@ src.split('\n').forEach((line, i) => {
   }
 });
 
-console.log(failed ? 'FAILED - do not copy to the NAS' : 'OK for Photoshop (ES3)');
+console.log(failed ? 'FAILED - do not copy to the NAS' : 'OK for ExtendScript (ES3)');
 process.exit(failed ? 1 : 0);

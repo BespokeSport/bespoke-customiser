@@ -37,6 +37,14 @@
  * in the template's own places; the customer's drag positions are not used
  * (Nick, 8 Dec 2026: "use my template and just populate").
  *
+ * Boot stickers (1.5.37) are built in Illustrator, not Photoshop, so their
+ * lines get "Download for Illustrator" instead (button and Bulk action),
+ * read by tools/illustrator/BEspoke Boot Stickers.jsx. The file carries each
+ * sticker's height, the text's words / font / colour, the flag's country
+ * and shape, and the badge trimmed to its artwork (as the customiser sizes
+ * it), so the script can make each one exactly the height ordered (Nick,
+ * 8 Dec 2026).
+ *
  * @package BEspoke_Customiser
  */
 
@@ -62,10 +70,11 @@ function bespoke_ps_is_armband( $customisation ) {
 }
 
 /**
- * Which Photoshop build an order line gets: 'armbands', 'shinpads',
- * 'sleeves', 'gripsocks' or ''. Each only as its own product type. Sleeves
- * are the shin pad design files placed into Nick's sleeve sheets (Nick,
- * 8 Dec 2026); grip socks fill in Nick's grip sock template.
+ * Which build an order line gets: 'armbands', 'shinpads', 'sleeves',
+ * 'gripsocks', 'bootstickers' (Illustrator) or ''. Each only as its own
+ * product type. Sleeves are the shin pad design files placed into Nick's
+ * sleeve sheets (Nick, 8 Dec 2026); grip socks fill in Nick's grip sock
+ * template.
  *
  * @param array $customisation Decoded _bespoke_customisation.
  * @return string
@@ -74,8 +83,13 @@ function bespoke_ps_kind( $customisation ) {
 	if ( bespoke_ps_is_armband( $customisation ) ) {
 		return 'armbands';
 	}
-	$kinds = [ 'shinpads' => 'shinpads', 'shinpad_sleeves' => 'sleeves', 'gripsocks' => 'gripsocks' ];
+	$kinds = [ 'shinpads' => 'shinpads', 'shinpad_sleeves' => 'sleeves', 'gripsocks' => 'gripsocks', 'boot_stickers' => 'bootstickers' ];
 	return $kinds[ (string) ( $customisation['type'] ?? '' ) ] ?? '';
+}
+
+/** Which program builds a kind: boot stickers are Illustrator, the rest Photoshop. */
+function bespoke_ps_program( $kind ) {
+	return $kind === 'bootstickers' ? 'illustrator' : 'photoshop';
 }
 
 /** The order file for one line, whichever product it is. */
@@ -83,6 +97,9 @@ function bespoke_ps_build_payload( $order, $item, $customisation ) {
 	$kind = bespoke_ps_kind( $customisation );
 	if ( $kind === 'gripsocks' ) {
 		return bespoke_ps_payload_gripsocks( $order, $item, $customisation );
+	}
+	if ( $kind === 'bootstickers' ) {
+		return bespoke_ps_payload_boot( $order, $item, $customisation );
 	}
 	return $kind === 'shinpads' || $kind === 'sleeves'
 		? bespoke_ps_payload_shinpads( $order, $item, $customisation, $kind )
@@ -110,7 +127,8 @@ function bespoke_ps_button( $item_id, $item, $product ) {
 		return;
 	}
 	$customisation = json_decode( (string) $item->get_meta( '_bespoke_customisation' ), true );
-	if ( ! is_array( $customisation ) || bespoke_ps_kind( $customisation ) === '' ) {
+	$kind          = is_array( $customisation ) ? bespoke_ps_kind( $customisation ) : '';
+	if ( $kind === '' ) {
 		return;
 	}
 	$url = wp_nonce_url(
@@ -124,7 +142,8 @@ function bespoke_ps_button( $item_id, $item, $product ) {
 		),
 		'bespoke_photoshop_' . $item_id
 	);
-	echo '<p style="margin:8px 0 0;"><a class="button" href="' . esc_url( $url ) . '">Download for Photoshop</a></p>';
+	$label = bespoke_ps_program( $kind ) === 'illustrator' ? 'Download for Illustrator' : 'Download for Photoshop';
+	echo '<p style="margin:8px 0 0;"><a class="button" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a></p>';
 }
 
 /* ── The download ───────────────────────────────────────────────────────── */
@@ -148,14 +167,14 @@ function bespoke_ps_export() {
 
 	$customisation = json_decode( (string) $item->get_meta( '_bespoke_customisation' ), true );
 	if ( ! is_array( $customisation ) || bespoke_ps_kind( $customisation ) === '' ) {
-		wp_die( 'This order line is not an armband, shin pads, sleeves or grip socks.', 400 );
+		wp_die( 'This order line is not an armband, shin pads, sleeves, grip socks or boot stickers.', 400 );
 	}
 
 	$payload = bespoke_ps_build_payload( $order, $item, $customisation );
 
-	$size = isset( $payload['size_cm'] ) ? $payload['size_cm'] . 'cm' : $payload['size'];
+	$size = isset( $payload['size_cm'] ) ? $payload['size_cm'] . 'cm' : (string) ( $payload['size'] ?? '' );
 	$name = sanitize_file_name(
-		$order->get_order_number() . ' ' . $payload['club'] . ' ' . $payload['design']['label'] . ' ' . $size . '.json'
+		trim( $order->get_order_number() . ' ' . $payload['club'] . ' ' . $payload['design']['label'] . ' ' . $size ) . '.json'
 	);
 
 	nocache_headers();
@@ -166,16 +185,19 @@ function bespoke_ps_export() {
 }
 
 /* ── Many orders at once: Bulk actions on the Orders list ─────────────────
- * Tick orders, choose "Download armbands for Photoshop", and get ONE file
- * holding every single-sided armband line in them. The script files each
- * into its club's folder and builds them unattended (Nick, 3 Nov 2026).
+ * Tick orders, choose "Download for Photoshop", and get ONE file holding
+ * every armband, shin pad, sleeve and grip sock line in them. The script
+ * files each into its club's folder and builds them unattended (Nick,
+ * 3 Nov 2026). "Download for Illustrator" does the same for boot sticker
+ * lines (Nick, 8 Dec 2026), so each program gets only what it builds.
  * Both order screens: HPOS (wc-orders) and the older posts list. */
 
 add_filter( 'bulk_actions-woocommerce_page_wc-orders', 'bespoke_ps_bulk_action' );
 add_filter( 'bulk_actions-edit-shop_order', 'bespoke_ps_bulk_action' );
 
 function bespoke_ps_bulk_action( $actions ) {
-	$actions['bespoke_photoshop'] = 'Download for Photoshop';
+	$actions['bespoke_photoshop']   = 'Download for Photoshop';
+	$actions['bespoke_illustrator'] = 'Download for Illustrator';
 	return $actions;
 }
 
@@ -191,10 +213,12 @@ add_filter( 'handle_bulk_actions-edit-shop_order', 'bespoke_ps_bulk_download', 1
  * @return string
  */
 function bespoke_ps_bulk_download( $redirect, $action, $ids ) {
-	if ( $action !== 'bespoke_photoshop' || ! current_user_can( 'edit_shop_orders' ) ) {
+	$programs = [ 'bespoke_photoshop' => 'photoshop', 'bespoke_illustrator' => 'illustrator' ];
+	if ( ! isset( $programs[ $action ] ) || ! current_user_can( 'edit_shop_orders' ) ) {
 		return $redirect;
 	}
-	$orders = [];
+	$program = $programs[ $action ];
+	$orders  = [];
 	$numbers = [];
 	foreach ( (array) $ids as $id ) {
 		$order = wc_get_order( absint( $id ) );
@@ -203,24 +227,25 @@ function bespoke_ps_bulk_download( $redirect, $action, $ids ) {
 		}
 		foreach ( $order->get_items() as $item ) {
 			$customisation = json_decode( (string) $item->get_meta( '_bespoke_customisation' ), true );
-			if ( is_array( $customisation ) && bespoke_ps_kind( $customisation ) !== '' ) {
+			$kind          = is_array( $customisation ) ? bespoke_ps_kind( $customisation ) : '';
+			if ( $kind !== '' && bespoke_ps_program( $kind ) === $program ) {
 				$orders[]  = bespoke_ps_build_payload( $order, $item, $customisation );
 				$numbers[] = $order->get_order_number();
 			}
 		}
 	}
 	if ( ! $orders ) {
-		return add_query_arg( 'bespoke_ps_none', 1, $redirect );
+		return add_query_arg( 'bespoke_ps_none', $program, $redirect );
 	}
 
 	$numbers = array_values( array_unique( $numbers ) );
-	$name    = sanitize_file_name( 'BEspoke armbands ' . gmdate( 'Y-m-d Hi' ) . ' (' . count( $orders ) . ').json' );
+	$name    = sanitize_file_name( 'BEspoke ' . ( $program === 'illustrator' ? 'Illustrator' : 'Photoshop' ) . ' ' . gmdate( 'Y-m-d Hi' ) . ' (' . count( $orders ) . ').json' );
 	nocache_headers();
 	header( 'Content-Type: application/json; charset=utf-8' );
 	header( 'Content-Disposition: attachment; filename="' . $name . '"' );
 	echo wp_json_encode(
 		[
-			'format'  => 'bespoke-photoshop-batch-1',
+			'format'  => 'bespoke-' . $program . '-batch-1',
 			'made'    => gmdate( 'c' ),
 			'numbers' => $numbers,
 			'orders'  => $orders,
@@ -235,7 +260,10 @@ add_action( 'admin_notices', function () {
 	if ( empty( $_GET['bespoke_ps_none'] ) ) {
 		return;
 	}
-	echo '<div class="notice notice-warning is-dismissible"><p>None of the chosen orders has an armband, shin pads, sleeves or grip socks to download for Photoshop.</p></div>';
+	$text = $_GET['bespoke_ps_none'] === 'illustrator'
+		? 'None of the chosen orders has boot stickers to download for Illustrator.'
+		: 'None of the chosen orders has an armband, shin pads, sleeves or grip socks to download for Photoshop.';
+	echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html( $text ) . '</p></div>';
 } );
 
 /**
@@ -679,6 +707,192 @@ function bespoke_ps_payload_gripsocks( $order, $item, $customisation ) {
 		'images'   => $images,
 		'notes'    => (string) ( $d['notes'] ?? '' ),
 		'preview'  => (string) ( $d['preview_url'] ?? '' ),
+	];
+}
+
+/**
+ * A boot sticker line, for the Illustrator script (Nick, 8 Dec 2026). One
+ * pair is always made: one of each sticker for each boot, times the
+ * quantity. Each sticker carries the height it is made at, in mm:
+ *  - text: the words, font and colour; the height is the capitals'.
+ *  - flag: the country and shape, and the website's own flag picture as a
+ *    stand-in (the script uses Nick's flag files first).
+ *  - badge: the picture, and the part of it that is artwork. The customiser
+ *    sizes a badge on that part, not the whole picture (bespokeImageArt), so
+ *    the script crops to it and makes that part the height ordered.
+ * Orders from before 17 Oct 2026 carry text_height_mm / badge_width_mm.
+ *
+ * @param WC_Order              $order
+ * @param WC_Order_Item_Product $item
+ * @param array                 $customisation
+ * @return array
+ */
+function bespoke_ps_payload_boot( $order, $item, $customisation ) {
+	$d     = (array) ( $customisation['data'] ?? [] );
+	$boot  = (array) ( $d['boot'] ?? [] );
+	$picks = (array) ( $boot['picks'] ?? [] );
+	$sizes = (array) ( $boot['sizes'] ?? [] );
+	$mm    = defined( 'BESPOKE_BOOT_STICKER_MM' ) ? BESPOKE_BOOT_STICKER_MM : 10;
+	$old   = empty( $boot['height_mm'] ) && empty( $sizes );
+	$tall  = function ( $kind, $fallback ) use ( $sizes, $mm ) {
+		$v = (float) ( $sizes[ $kind ] ?? $fallback );
+		return $v > 0 ? $v : $mm;
+	};
+	$stickers = [ 'text' => null, 'flag' => null, 'badge' => null ];
+
+	$words = trim( (string) ( $d['left']['name'] ?? '' ) );
+	if ( ! empty( $picks['text'] ) ) {
+		$stickers['text'] = [
+			'text'   => $words,
+			'font'   => (string) ( $d['fonts']['name'] ?? '' ),
+			'colour' => (string) ( $d['colours']['name_text'] ?? '' ),
+			'mm'     => $old && ! empty( $boot['text_height_mm'] ) ? (float) $boot['text_height_mm'] : $tall( 'text', $boot['height_mm'] ?? $mm ),
+		];
+	}
+
+	$f = (array) ( $boot['flag'] ?? [] );
+	if ( ! empty( $picks['flag'] ) ) {
+		$country = (string) ( $f['country'] ?? '' );
+		$shape   = ( $f['shape'] ?? '' ) === 'rect' ? 'rect' : 'round';
+		$picture = [ 'filename' => '', 'data' => '' ];
+		if ( $country !== '' && defined( 'BESPOKE_PLUGIN_DIR' ) ) {
+			foreach ( [ $shape, $shape === 'round' ? 'rect' : 'round' ] as $try ) {
+				$name = basename( ( $try === 'round' ? 'Round_' : '' ) . $country . '.png' );
+				$path = BESPOKE_PLUGIN_DIR . 'assets/flags/' . $name;
+				if ( is_file( $path ) ) {
+					$picture = [ 'filename' => $name, 'data' => base64_encode( (string) file_get_contents( $path ) ) ];
+					break;
+				}
+			}
+		}
+		$stickers['flag'] = [
+			'country' => $country,
+			'shape'   => $shape,
+			'stocked' => ! empty( $f['stocked'] ),
+			'request' => (string) ( $f['request'] ?? '' ),
+			'mm'      => $tall( 'flag', $boot['flag_height_mm'] ?? ( $boot['height_mm'] ?? $mm ) ),
+			'picture' => $picture,
+		];
+	}
+
+	$badge = (array) ( $d['badge'] ?? [] );
+	if ( ! empty( $picks['badge'] ) ) {
+		$image = ! empty( $badge['url'] ) ? bespoke_ps_image( (string) $badge['url'] ) : [ 'url' => '', 'filename' => '', 'data' => '' ];
+		// Illustrator may not place a WebP picture: send it as a PNG.
+		if ( $image['data'] !== '' && preg_match( '/\.webp$/i', $image['filename'] ) && function_exists( 'imagecreatefromstring' ) ) {
+			$im = @imagecreatefromstring( base64_decode( $image['data'] ) );
+			if ( $im ) {
+				imagesavealpha( $im, true );
+				ob_start();
+				imagepng( $im );
+				$image['data']     = base64_encode( (string) ob_get_clean() );
+				$image['filename'] = preg_replace( '/\.webp$/i', '.png', $image['filename'] );
+				imagedestroy( $im );
+			}
+		}
+		$stickers['badge'] = [
+			'mm'       => $tall( 'badge', $boot['badge_height_mm'] ?? ( $boot['height_mm'] ?? $mm ) ),
+			// Before 17 Oct 2026 a badge was ordered by its width.
+			'width_mm' => $old && ! empty( $boot['badge_width_mm'] ) ? (float) $boot['badge_width_mm'] : 0,
+			'art'      => $image['data'] !== '' ? bespoke_ps_image_art( base64_decode( $image['data'] ) ) : null,
+			'image'    => $image,
+		];
+	}
+
+	return [
+		'format'   => 'bespoke-illustrator-1',
+		'kind'     => 'bootstickers',
+		'made'     => gmdate( 'c' ),
+		'order'    => (string) $order->get_order_number(),
+		'item_id'  => (int) $item->get_id(),
+		'club'     => bespoke_ps_club( $order ),
+		'customer' => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
+		'product'  => $item->get_name(),
+		'type'     => (string) ( $customisation['type'] ?? '' ),
+		'quantity' => max( 1, (int) $item->get_quantity() ),
+		'set'      => (string) ( $boot['set'] ?? '' ),
+		'design'   => [ 'slug' => '', 'label' => 'Boot stickers' ],
+		'stickers' => $stickers,
+		'notes'    => (string) ( $d['notes'] ?? '' ),
+		'preview'  => (string) ( $d['preview_url'] ?? '' ),
+	];
+}
+
+/**
+ * The part of a picture that is artwork, as fractions of it: the same
+ * measure as the customiser's bespokeImageArt. On a copy at most 400px
+ * across: a picture with any see-through pixel is trimmed to the pixels
+ * that aren't see-through, any other to the pixels that aren't white. A
+ * box under 2% either way is a speck, so the whole picture counts. Null
+ * when it can't be measured (an SVG, or no GD), and the script then uses
+ * the whole picture, as the customiser does for an SVG.
+ *
+ * @param string $bytes The picture file.
+ * @return array|null { x, y, w, h } from 0 to 1, from the top left.
+ */
+function bespoke_ps_image_art( $bytes ) {
+	if ( ! function_exists( 'imagecreatefromstring' ) || ! function_exists( 'getimagesizefromstring' ) ) {
+		return null;
+	}
+	$info = @getimagesizefromstring( $bytes );
+	if ( ! $info || $info[0] < 1 || $info[1] < 1 || $info[0] * $info[1] > 40000000 ) {
+		return null;
+	}
+	$src = @imagecreatefromstring( $bytes );
+	if ( ! $src ) {
+		return null;
+	}
+	$w  = imagesx( $src );
+	$h  = imagesy( $src );
+	$k  = min( 1, 400 / max( $w, $h ) );
+	$cw = max( 1, (int) round( $w * $k ) );
+	$ch = max( 1, (int) round( $h * $k ) );
+	$cv = imagecreatetruecolor( $cw, $ch );
+	imagealphablending( $cv, false );
+	imagesavealpha( $cv, true );
+	imagefill( $cv, 0, 0, imagecolorallocatealpha( $cv, 0, 0, 0, 127 ) );
+	imagecopyresampled( $cv, $src, 0, 0, 0, 0, $cw, $ch, $w, $h );
+	imagedestroy( $src );
+
+	// GD's alpha runs 0 (solid) to 127 (clear); the browser's 255 to 0.
+	$alpha = function ( $c ) {
+		return 255 - (int) round( ( ( $c >> 24 ) & 0x7F ) * 255 / 127 );
+	};
+	$clear = false;
+	for ( $y = 0; $y < $ch && ! $clear; $y++ ) {
+		for ( $x = 0; $x < $cw; $x++ ) {
+			if ( $alpha( imagecolorat( $cv, $x, $y ) ) < 16 ) {
+				$clear = true;
+				break;
+			}
+		}
+	}
+	$x0 = $cw;
+	$y0 = $ch;
+	$x1 = -1;
+	$y1 = -1;
+	for ( $y = 0; $y < $ch; $y++ ) {
+		for ( $x = 0; $x < $cw; $x++ ) {
+			$c   = imagecolorat( $cv, $x, $y );
+			$ink = $clear ? $alpha( $c ) >= 16 : min( ( $c >> 16 ) & 0xFF, ( $c >> 8 ) & 0xFF, $c & 0xFF ) < 245;
+			if ( ! $ink ) {
+				continue;
+			}
+			$x0 = min( $x0, $x );
+			$x1 = max( $x1, $x );
+			$y0 = min( $y0, $y );
+			$y1 = max( $y1, $y );
+		}
+	}
+	imagedestroy( $cv );
+	if ( $x1 < $x0 || $y1 < $y0 || ( $x1 - $x0 + 1 ) <= $cw * 0.02 || ( $y1 - $y0 + 1 ) <= $ch * 0.02 ) {
+		return [ 'x' => 0, 'y' => 0, 'w' => 1, 'h' => 1 ];
+	}
+	return [
+		'x' => round( $x0 / $cw, 5 ),
+		'y' => round( $y0 / $ch, 5 ),
+		'w' => round( ( $x1 - $x0 + 1 ) / $cw, 5 ),
+		'h' => round( ( $y1 - $y0 + 1 ) / $ch, 5 ),
 	];
 }
 

@@ -1188,6 +1188,10 @@ app.bringToFront();
         file.close();
         var data;
         try { data = eval('(' + text + ')'); } catch (e) { throw new Error('The file is damaged'); }
+        // Boot stickers are built in Illustrator (8 Dec 2026).
+        if (data && /^bespoke-illustrator/.test(data.format)) {
+            throw new Error('This is a boot sticker file for Illustrator: run BEspoke Boot Stickers in Illustrator');
+        }
         if (!data || (data.format !== 'bespoke-photoshop-1' && data.format !== 'bespoke-photoshop-batch-1')) {
             throw new Error('This is not a BEspoke order file');
         }
