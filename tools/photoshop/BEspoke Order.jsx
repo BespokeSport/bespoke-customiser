@@ -219,6 +219,20 @@ app.bringToFront();
             report.push(decodeURI(picked[p].name) + '\n  - Could not read it: ' + e.message);
         }
     }
+    // Grip socks: all the lines of one order are built together, on one
+    // sheet with one print per design (Nick, 8 Dec 2026: order 8009 had
+    // three pairs with three names, and each was built in its own file).
+    // The order's first line carries the others in `more`.
+    var gripAt = {};
+    for (var g = 0; g < jobs.length; g++) {
+        var go = jobs[g].order;
+        if (!go || go.kind !== 'gripsocks') continue;
+        var gk = String(go.order);
+        if (gripAt[gk] === undefined) { gripAt[gk] = g; jobs[g].more = []; continue; }
+        jobs[gripAt[gk]].more.push(jobs[g]);
+        jobs.splice(g, 1);
+        g--;
+    }
     // Each product files into its own orders folder: armbands into
     // Armbands\Orders, shin pads into Shin Pads\0 ORDERS, sleeves into
     // Shin Sleeves\Orders, grip socks into Grip Socks\Orders.
@@ -267,17 +281,14 @@ app.bringToFront();
                 var folder = null;
                 if (job.file && inClubFolder(job.file.parent, o.kind)) folder = job.file.parent;
                 var filed = !folder;
+                var group = [job].concat(job.more || []);
                 if (filed) {
                     folder = clubFolder(ordersRootFor(o.kind), o.club, notes);
-                    var jsonStem = folder.fsName + '/' + safeName(o.order + ' ' + o.club + ' ' + o.design.label + ' ' + sizeText(o));
-                    var jsonFile = new File(jsonStem + '.json');
-                    for (var jn = 2; madeThisRun[jsonFile.fsName]; jn++) jsonFile = new File(jsonStem + ' (' + jn + ').json');
-                    madeThisRun[jsonFile.fsName] = true;
-                    writeText(jsonFile, toJson(o));
-                    // The downloaded file has moved into the club folder.
-                    if (job.file && job.file.fsName.toLowerCase() !== jsonFile.fsName.toLowerCase() && !job.file.remove()) {
-                        notes.push('Could not remove "' + decodeURI(job.file.name) + '" from ' + decodeURI(job.file.parent.name) + ' (a copy is in the club folder)');
-                    }
+                    for (var gj = 0; gj < group.length; gj++) fileOrder(group[gj], folder, notes);
+                }
+                if (group.length > 1) {
+                    o.lines = [];
+                    for (gj = 0; gj < group.length; gj++) o.lines.push(group[gj].order);
                 }
                 var builtFile = new File(folder.fsName + '/' + psdStem(o) + '.psd');
                 if (filed && builtFile.exists && !madeThisRun[builtFile.fsName]) {
@@ -293,7 +304,8 @@ app.bringToFront();
                 notes.push('Stopped: ' + e.message + (e.line ? ' (script line ' + e.line + ')' : ''));
             }
             var title = o ? (o.order + ' ' + o.club + ': ' + (o.design ? o.design.label : '') + ' ' + sizeText(o) +
-                (o.kind === 'shinpads' ? ' shin pads' : o.kind === 'sleeves' ? ' sleeves' : '')) : 'Order';
+                (o.kind === 'shinpads' ? ' shin pads' : o.kind === 'sleeves' ? ' sleeves' : '') +
+                (o.lines ? ', ' + o.lines.length + ' lines' : '')) : 'Order';
             report.push(title + (saved ? '\n  Saved as ' + saved : '') +
                 (notes.length ? '\n  - ' + notes.join('\n  - ') : '\n  All done.'));
         }
@@ -313,6 +325,20 @@ app.bringToFront();
         full = lines.slice(0, 35).join('\n') + '\n\n…and more: the full list is in "BEspoke Order - last run.txt" in the Orders folder.';
     }
     alert(SCRIPT + '\n\n' + full);
+
+    // An order line's file saved into its club folder ("7731 Club Strike
+    // 20cm.json"); the downloaded file it came from is removed.
+    function fileOrder(job, folder, notes) {
+        var o = job.order;
+        var stem = folder.fsName + '/' + safeName(o.order + ' ' + o.club + ' ' + o.design.label + ' ' + sizeText(o));
+        var f = new File(stem + '.json');
+        for (var n = 2; madeThisRun[f.fsName]; n++) f = new File(stem + ' (' + n + ').json');
+        madeThisRun[f.fsName] = true;
+        writeText(f, toJson(o));
+        if (job.file && job.file.fsName.toLowerCase() !== f.fsName.toLowerCase() && !job.file.remove()) {
+            notes.push('Could not remove "' + decodeURI(job.file.name) + '" from ' + decodeURI(job.file.parent.name) + ' (a copy is in the club folder)');
+        }
+    }
 
     // ── One order ─────────────────────────────────────────────────────────────
     function build(order, folder, notes) {
@@ -705,64 +731,153 @@ app.bringToFront();
     }
 
     // ── Grip socks ──────────────────────────────────────────────────────────
-    // The ordered size's smart object in Nick's template is filled in with
-    // the customer's name, number, fonts, colours and badge, each in the
-    // template's own place (Nick, 8 Dec 2026: "use my template and just
-    // populate"), moved to the top left, and the other sizes hidden. One
-    // print: Nick duplicates it for the other sock and the insides. A right
-    // sock that differs from the left gets its own print beside it.
+    // Each print is a copy of its size's smart object in Nick's template,
+    // filled in with the customer's name, number, fonts, colours and badge,
+    // each in the template's own place (Nick, 8 Dec 2026: "use my template
+    // and just populate"). The template's own sizes are hidden. One print
+    // per design: Nick duplicates it for the other sock and the insides. A
+    // right sock that differs from the left gets its own print, and every
+    // line of the order goes on the same sheet (order 8009: three pairs
+    // with three names). Prints sit side by side from the top left, as on
+    // Nick's own sheets, in rows, and a full sheet carries on in another.
     function buildGripSocks(order, folder, notes) {
         var master = gripMaster();
         if (!master) throw new Error('No "Grip Socks Main" template in ' + decodeURI(ordersRootFor('gripsocks').name));
-        if (!GRIP_SIZES[order.size]) throw new Error('The order\'s size ("' + (order.size_raw || order.size || 'none') + '") is not one the template has');
+        var lines = order.lines || [order];
+        var many = lines.length > 1;
 
-        var doc = app.open(master);
-        var out = outputFile(order, folder);
-        doc.saveAs(out, new PhotoshopSaveOptions(), false, Extension.LOWERCASE);
-
-        // The sizes are the smart objects named after them; the top left of
-        // the lot is where the print goes, as on Nick's own sheets.
-        var print = null, left = 1e9, top = 1e9;
-        for (var i = 0; i < doc.layers.length; i++) {
-            var l = doc.layers[i];
-            if (l.typename === 'LayerSet' || l.kind !== LayerKind.SMARTOBJECT) continue;
-            var size = gripSizeOf(l.name);
-            if (!size) continue;
-            var b = pxBounds(l.bounds);
-            if (b[0] < left) left = b[0];
-            if (b[1] < top) top = b[1];
-            if (size === order.size && !print) print = l;
-            else l.visible = false;
+        // The prints. Lines that come out the same share one, and add up.
+        var prints = [], seen = {};
+        for (var i = 0; i < lines.length; i++) {
+            var line = lines[i];
+            var tag = many ? 'Line ' + (i + 1) + ': ' : '';
+            if (!GRIP_SIZES[line.size]) {
+                var why = 'The order\'s size ("' + (line.size_raw || line.size || 'none') + '") is not one the template has';
+                if (!many) throw new Error(why);
+                notes.push(tag + why + ', so it is left out');
+                continue;
+            }
+            var socks = line.socks || {};
+            var sides = [{ sock: socks.L || {}, word: '' }];
+            if (sockKey(sides[0].sock) !== sockKey(socks.R || {})) {
+                sides[0].word = ' LEFT';
+                sides.push({ sock: socks.R || {}, word: ' RIGHT' });
+            }
+            // One print per sock, twice that for inside and outside.
+            var each = Math.max(1, line.quantity || 1) * (line.print === 'both' ? 2 : 1) * (sides.length > 1 ? 1 : 2);
+            for (var s = 0; s < sides.length; s++) {
+                var key = line.size + '|' + designKey(line, sides[s].sock);
+                if (seen[key] !== undefined) { prints[seen[key]].count += each; continue; }
+                seen[key] = prints.length;
+                prints.push({ line: line, n: i, sock: sides[s].sock, word: sides[s].word, count: each });
+            }
+            if (sockKey(socks.L || {}) === '||0' && sockKey(socks.R || {}) === '||0') notes.push(tag + 'The socks have no name, number or badge');
         }
-        if (!print) throw new Error('No "' + GRIP_SIZE_WORDS[order.size] + '" smart object in ' + decodeURI(master.name));
-        print.visible = true;
-        var pb = pxBounds(print.bounds);
-        print.translate(new UnitValue(left - pb[0], 'px'), new UnitValue(top - pb[1], 'px'));
+        if (!prints.length) throw new Error('No line has a size the template has');
+        // Biggest size first, so tall prints share a row; otherwise in order.
+        var rank = { XL: 4, L: 3, M: 2, S: 1 };
+        for (var r = 0; r < prints.length; r++) prints[r].at = r;
+        prints.sort(function (a, b) { return (rank[b.line.size] - rank[a.line.size]) || (a.at - b.at); });
 
-        var socks = order.socks || {};
-        var sockL = socks.L || {}, sockR = socks.R || {};
-        var second = null;
-        if (sockKey(sockL) !== sockKey(sockR)) {
-            // "New Smart Object via Copy", so changing one doesn't change the other.
-            doc.activeLayer = print;
+        var sheets = [], sheet = null, x = 0, y = 0, rowH = 0;
+        // A fresh copy of the template. Its sizes are the smart objects named
+        // after them; they mark out the room: from their top left, as far
+        // right as they go, and as far from the bottom as from the top.
+        function newSheet() {
+            if (sheet) sheet.doc.save();
+            var d = app.open(master);
+            var out = sheets.length ? freeFile(folder, psdStem(order) + ' sheet ' + (sheets.length + 1)) : outputFile(order, folder);
+            d.saveAs(out, new PhotoshopSaveOptions(), false, Extension.LOWERCASE);
+            var found = {}, room = [1e9, 1e9, 0, 0];
+            for (var j = 0; j < d.layers.length; j++) {
+                var l = d.layers[j];
+                if (l.typename === 'LayerSet' || l.kind !== LayerKind.SMARTOBJECT) continue;
+                var size = gripSizeOf(l.name);
+                if (!size) continue;
+                var lb = pxBounds(l.bounds);
+                room[0] = Math.min(room[0], lb[0]);
+                room[1] = Math.min(room[1], lb[1]);
+                room[2] = Math.max(room[2], lb[2]);
+                if (!found[size]) found[size] = l;
+                l.visible = false;
+            }
+            room[3] = d.height.as('px') - room[1];
+            sheet = { doc: d, out: out, sizes: found, room: room };
+            sheets.push(sheet);
+            x = room[0]; y = room[1]; rowH = 0;
+        }
+
+        var files = {}, said = [], total = 0;
+        for (var p = 0; p < prints.length; p++) {
+            var pr = prints[p];
+            if (!sheet) newSheet();
+            var src = sheet.sizes[pr.line.size];
+            if (!src) throw new Error('No "' + GRIP_SIZE_WORDS[pr.line.size] + '" smart object in ' + decodeURI(master.name));
+            var b = pxBounds(src.bounds), w = b[2] - b[0], h = b[3] - b[1];
+            if (x > sheet.room[0] && x + w > sheet.room[2]) { x = sheet.room[0]; y += rowH + GRIP_GAP; rowH = 0; }
+            if (y > sheet.room[1] && y + h > sheet.room[3]) {
+                newSheet();
+                src = sheet.sizes[pr.line.size];
+                b = pxBounds(src.bounds);
+            }
+            // "New Smart Object via Copy", so changing one doesn't change the others.
+            sheet.doc.activeLayer = src;
             executeAction(sTID('placedLayerMakeCopy'), undefined, DialogModes.NO);
-            second = doc.activeLayer;
-            second.translate(new UnitValue(pb[2] - pb[0] + GRIP_GAP, 'px'), new UnitValue(0, 'px'));
-            second.name = GRIP_SIZE_WORDS[order.size] + ' RIGHT';
-            print.name = GRIP_SIZE_WORDS[order.size] + ' LEFT';
+            var layer = sheet.doc.activeLayer;
+            src.visible = false;
+            layer.visible = true;
+            layer.translate(new UnitValue(x - b[0], 'px'), new UnitValue(y - b[1], 'px'));
+            // The layer's name says what is on it and how many to print.
+            layer.name = GRIP_SIZE_WORDS[pr.line.size] + pr.word + ' - ' + printLabel(pr.sock) + ' - ' + pr.count + (pr.count > 1 ? ' prints' : ' print');
+            if (!files[pr.n]) files[pr.n] = badgeFiles(pr.line, folder, said);
+            var mine = [];
+            fillSock(sheet.doc, layer, pr.sock, pr.line.size, files[pr.n], mine, '');
+            for (var m = 0; m < mine.length; m++) {
+                // A missing font is said once, not for every print.
+                var font = /^Font "(.*)" is not installed/.exec(mine[m]);
+                if (font && prints.length > 1) addOnce(notes, 'Font "' + font[1] + '" is not installed, so the template\'s font is used');
+                else addOnce(notes, (prints.length > 1 ? '"' + layer.name + '": ' : '') + mine[m]);
+            }
+            total += pr.count;
+            x += w + GRIP_GAP;
+            if (h > rowH) rowH = h;
         }
-        var files = badgeFiles(order, folder, notes);
-        fillSock(doc, print, sockL, order.size, files, notes, second ? 'Left sock: ' : '');
-        if (second) fillSock(doc, second, sockR, order.size, files, notes, 'Right sock: ');
-        if (sockKey(sockL) === '||0' && sockKey(sockR) === '||0') notes.push('The socks have no name, number or badge');
+        sheet.doc.save();
+        for (var k = 0; k < said.length; k++) addOnce(notes, said[k]);
 
-        var qty = Math.max(1, order.quantity || 1);
-        var both = order.print === 'both';
-        notes.push((both ? 4 : 2) * qty + ' prints needed (' + qty + (qty > 1 ? ' pairs, ' : ' pair, ') +
-            (both ? 'inside and outside' : 'outside only') + ')' + (second ? ': half of them left, half right' : ''));
-        if (order.notes) notes.push('Customer note: ' + order.notes);
-        doc.save();
-        return out.fsName;
+        if (many) {
+            notes.push(prints.length + ' designs, ' + total + ' prints needed in all: each print\'s layer name says how many of it');
+        } else {
+            var qty = Math.max(1, order.quantity || 1), both = order.print === 'both';
+            notes.push(total + ' prints needed (' + qty + (qty > 1 ? ' pairs, ' : ' pair, ') +
+                (both ? 'inside and outside' : 'outside only') + ')' + (prints.length > 1 ? ': half of them left, half right' : ''));
+        }
+        if (sheets.length > 1) {
+            var more = [];
+            for (var t = 1; t < sheets.length; t++) more.push(decodeURI(sheets[t].out.name));
+            notes.push('It takes ' + sheets.length + ' sheets: the rest are ' + more.join(', '));
+        }
+        for (var c = 0; c < lines.length; c++) if (lines[c].notes) addOnce(notes, 'Customer note: ' + lines[c].notes);
+        return sheets[0].out.fsName;
+    }
+    // Everything that shows on a print, to tell designs apart.
+    function designKey(line, sock) {
+        var parts = [sockKey(sock)], t = [sock.name, sock.number];
+        for (var i = 0; i < t.length; i++) if (t[i]) parts.push(t[i].font, t[i].colour);
+        var img = sock.badge && line.images ? line.images.club : null;
+        parts.push(img ? img.data : '');
+        return parts.join('|');
+    }
+    // "SMITH 10", for a print's layer name.
+    function printLabel(sock) {
+        var t = [];
+        if (sock.name) t.push(sock.name.text);
+        if (sock.number) t.push(sock.number.text);
+        return t.join(' ') || (sock.badge ? 'badge only' : 'blank');
+    }
+    function addOnce(list, s) {
+        for (var i = 0; i < list.length; i++) if (list[i] === s) return;
+        list.push(s);
     }
     // The newest "Grip Socks Main…" file in the grip sock orders folder.
     function gripMaster() {
@@ -1085,11 +1200,26 @@ app.bringToFront();
     function psdStem(order) {
         if (order.kind === 'shinpads') return safeName(order.order + ' ' + order.design.label + ' shin pads ' + SHIN_SIZE_NAMES[order.size]);
         if (order.kind === 'sleeves') return safeName(order.order + ' ' + order.design.label + ' sleeves ' + order.size);
-        if (order.kind === 'gripsocks') return safeName(order.order + ' grip socks ' + (GRIP_SIZE_WORDS[order.size] || order.size));
+        if (order.kind === 'gripsocks') {
+            var words = [], sizes = gripSizes(order);
+            for (var s = 0; s < sizes.length; s++) words.push(GRIP_SIZE_WORDS[sizes[s]]);
+            return safeName(order.order + ' grip socks ' + (words.join(' + ') || order.size));
+        }
         return safeName(order.order + ' ' + order.design.label + ' ' + order.size_cm + 'cm ' + order.thickness + 'cm band' + (order.inside ? ' double-sided' : ''));
     }
     function sizeText(order) {
-        return order.kind === 'shinpads' || order.kind === 'sleeves' || order.kind === 'gripsocks' ? String(order.size) : order.size_cm + 'cm';
+        if (order.kind === 'gripsocks') return gripSizes(order).join(' + ') || String(order.size);
+        return order.kind === 'shinpads' || order.kind === 'sleeves' ? String(order.size) : order.size_cm + 'cm';
+    }
+    // The sizes in a grip sock order (all its lines), smallest first.
+    function gripSizes(order) {
+        var lines = order.lines || [order], out = [], keys = ['S', 'M', 'L', 'XL'];
+        for (var k = 0; k < keys.length; k++) {
+            for (var i = 0; i < lines.length; i++) {
+                if (lines[i].size === keys[k]) { out.push(keys[k]); break; }
+            }
+        }
+        return out;
     }
     // <folder>/<order> <design> <size>cm <thickness>cm band.psd, never over an existing file
     function outputFile(order, folder) {
