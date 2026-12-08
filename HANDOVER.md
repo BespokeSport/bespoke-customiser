@@ -1571,6 +1571,13 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **Photoshop script — single downloads filed like bulk ones (8 Dec, script only, plugin unchanged).** Nick
+  saves each order's own "Download for Photoshop" file into the Orders folder, so the script built the PSD there.
+  Now a one-order file is built where it is only if it sits inside a club folder (inClubFolder(): any folder below
+  the product's orders folder, compared from "BEspoke/" down so \\DS718, N: and Synology Drive agree). Anywhere
+  else (the Orders folder itself, Downloads…) it goes through the bulk route: clubFolder(), the order .json written
+  there under the bulk name and the downloaded file removed, badge saved there, "Already built" PSDs skipped.
+  Tested in the stand-in (scratchpad mock-ps-single.mjs / run-single.mjs / test-inclub.mjs), not yet in real Photoshop.
 - **1.5.34 — national teams in the badge check (8 Dec).** See §6.32. 14 national team crests
   (the home nations, Republic of Ireland, and the big football nations) added to
   tools/badge-check/extra-clubs.json; assets/badge-check.json rebuilt (159 clubs). Includes 1.5.33.

@@ -1,12 +1,14 @@
 // BEspoke Order — builds an armband print file from a website order.
 //
 // In WordPress, open the order and click "Download for Photoshop" under the
-// armband, saving the file into the club's folder. In Photoshop, run
-// File > Scripts > Browse… and pick this script, then pick one or more of
-// those order files. For each one the script opens the right master (5cm or
-// 8cm), saves it straight away as a new file next to the order file (so the
-// master is never touched, and the PSD lands in the club folder Nick already
-// made — the club name typed at checkout often differs from his), then:
+// armband. In Photoshop, run File > Scripts > BEspoke Order and pick one or
+// more of those order files. An order file saved in a club's folder is built
+// there (the club name typed at checkout often differs from Nick's folder,
+// so he can choose). One saved anywhere else, such as the Orders folder
+// itself, is filed into its club's folder like a bulk one (below) and the
+// order file moves there too (8 Dec 2026). For each order the script opens
+// the right master (5cm or 8cm), saves it straight away as a new file in
+// that folder (so the master is never touched), then:
 //   - shows the customer's design and hides the others
 //   - sets the BG and Pattern colours (their Color Overlays), or a Gradient
 //     Overlay where the customer chose a gradient
@@ -23,8 +25,8 @@
 // Many orders at once: tick them on the Orders list and choose Bulk actions >
 // "Download armbands for Photoshop". Pick that one file and the script files
 // each order into its club's folder under the Orders folder (making one if no
-// folder matches), saves the order and badge there, builds it, saves and
-// closes it, skips any already built, and reports at the end.
+// folder matches), saves the order and badge there, builds it, saves it and
+// leaves it open, skips any already built, and reports at the end.
 //
 // Written for Nick's "5cm Armband V5.psd" and "8cm Armband V5.psd", 3 Nov 2026.
 // The order file comes from includes/customiser-photoshop.php.
@@ -156,18 +158,22 @@ app.bringToFront();
     if (!picked) return;
     if (!(picked instanceof Array)) picked = [picked];
 
-    // Each file is one order (from the order's own button, saved in the club
-    // folder) or many (Bulk actions on the Orders list, saved anywhere). A
-    // many-order file gets each order filed into its club's folder.
+    // Each file is one order (the order's own "Download for Photoshop"
+    // button) or many (Bulk actions on the Orders list). A many-order file
+    // gets each order filed into its club's folder. A one-order file is
+    // built where it is if it was saved in a club folder; saved anywhere
+    // else (the Orders folder itself, Downloads…) it is filed just like a
+    // bulk one, and the order file moves into the club folder too (Nick,
+    // 8 Dec 2026: single downloads all landed in the Orders folder).
     var jobs = [];
     var report = [];
     for (var p = 0; p < picked.length; p++) {
         try {
             var data = readOrderFile(picked[p]);
             if (data.format === 'bespoke-photoshop-batch-1') {
-                for (var q = 0; q < data.orders.length; q++) jobs.push({ order: data.orders[q], folder: null });
+                for (var q = 0; q < data.orders.length; q++) jobs.push({ order: data.orders[q], file: null });
             } else {
-                jobs.push({ order: data, folder: picked[p].parent });
+                jobs.push({ order: data, file: picked[p] });
             }
         } catch (e) {
             report.push(decodeURI(picked[p].name) + '\n  - Could not read it: ' + e.message);
@@ -213,17 +219,24 @@ app.bringToFront();
             var saved = '';
             try {
                 if (!o || o.format !== 'bespoke-photoshop-1') throw new Error('This is not a BEspoke order');
-                var folder = job.folder;
-                if (!folder) {
+                // A one-order file already in a club folder is built there.
+                var folder = null;
+                if (job.file && inClubFolder(job.file.parent, o.kind)) folder = job.file.parent;
+                var filed = !folder;
+                if (filed) {
                     folder = clubFolder(ordersRootFor(o.kind), o.club, notes);
                     var jsonStem = folder.fsName + '/' + safeName(o.order + ' ' + o.club + ' ' + o.design.label + ' ' + sizeText(o));
                     var jsonFile = new File(jsonStem + '.json');
                     for (var jn = 2; madeThisRun[jsonFile.fsName]; jn++) jsonFile = new File(jsonStem + ' (' + jn + ').json');
                     madeThisRun[jsonFile.fsName] = true;
                     writeText(jsonFile, toJson(o));
+                    // The downloaded file has moved into the club folder.
+                    if (job.file && job.file.fsName.toLowerCase() !== jsonFile.fsName.toLowerCase() && !job.file.remove()) {
+                        notes.push('Could not remove "' + decodeURI(job.file.name) + '" from ' + decodeURI(job.file.parent.name) + ' (a copy is in the club folder)');
+                    }
                 }
                 var builtFile = new File(folder.fsName + '/' + psdStem(o) + '.psd');
-                if (!job.folder && builtFile.exists && !madeThisRun[builtFile.fsName]) {
+                if (filed && builtFile.exists && !madeThisRun[builtFile.fsName]) {
                     notes.push('Already built in ' + decodeURI(folder.name) + ', so skipped');
                 } else {
                     saved = o.kind === 'shinpads' ? buildShinPads(o, folder, notes) : build(o, folder, notes);
@@ -717,6 +730,22 @@ app.bringToFront();
         made.create();
         notes.push('Filed in a NEW folder "' + name + '": no club folder matched');
         return made;
+    }
+
+    // Is this folder inside the product's orders folder: a club folder, or
+    // one inside it? Paths are compared from the BEspoke folder down, so the
+    // NAS, the N: drive and Synology Drive all count as the same place. If
+    // there is no orders folder to compare with, the file stays where it is.
+    function inClubFolder(dir, kind) {
+        var root;
+        try { root = ordersRootFor(kind); } catch (e) { return true; }
+        var d = fromBespoke(dir.fsName), r = fromBespoke(root.fsName);
+        return d.length > r.length + 1 && d.indexOf(r + '/') === 0;
+    }
+    function fromBespoke(path) {
+        var s = String(path).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+        var i = s.indexOf('/bespoke/');
+        return i < 0 ? s : s.slice(i + 9);
     }
 
     function writeText(file, text) {
