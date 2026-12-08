@@ -36,5 +36,19 @@
  {"title": "FC Porto", "name": "FC Porto", "country": "Portugal", "search": ["FC Porto", "Porto"]},
  {"title": "Sporting CP", "name": "Sporting CP", "country": "Portugal", "search": ["Sporting CP", "Sporting Lisbon", "Sporting"]},
  {"title": "Galatasaray S.K. (football)", "name": "Galatasaray", "slug": "galatasaray", "country": "Turkey|Türkiye", "search": ["Galatasaray"]},
- {"title": "Fenerbahçe S.K. (football)", "name": "Fenerbahçe", "slug": "fenerbahce", "country": "Turkey|Türkiye", "search": ["Fenerbahce", "Fenerbahçe"]}
+ {"title": "Fenerbahçe S.K. (football)", "name": "Fenerbahçe", "slug": "fenerbahce", "country": "Turkey|Türkiye", "search": ["Fenerbahce", "Fenerbahçe"]},
+ {"title": "England national football team", "name": "England national team", "slug": "nt-england", "country": "England", "search": ["England"]},
+ {"title": "Scotland national football team", "name": "Scotland national team", "slug": "nt-scotland", "country": "Scotland", "search": ["Scotland"]},
+ {"title": "Wales national football team", "name": "Wales national team", "slug": "nt-wales", "country": "Wales", "search": ["Wales"]},
+ {"title": "Republic of Ireland national football team", "name": "Republic of Ireland national team", "slug": "nt-republic-of-ireland", "country": "Ireland|Republic of Ireland", "search": ["Republic of Ireland", "Ireland"]},
+ {"title": "Northern Ireland national football team", "name": "Northern Ireland national team", "slug": "nt-northern-ireland", "country": "Northern Ireland", "search": ["Northern Ireland"]},
+ {"title": "Brazil national football team", "name": "Brazil national team", "slug": "nt-brazil", "country": "Brazil", "search": ["Brazil"]},
+ {"title": "Argentina national football team", "name": "Argentina national team", "slug": "nt-argentina", "country": "Argentina", "search": ["Argentina"]},
+ {"title": "France national football team", "name": "France national team", "slug": "nt-france", "country": "France", "search": ["France"]},
+ {"title": "Germany national football team", "name": "Germany national team", "slug": "nt-germany", "country": "Germany", "search": ["Germany"]},
+ {"title": "Spain national football team", "name": "Spain national team", "slug": "nt-spain", "country": "Spain", "search": ["Spain"]},
+ {"title": "Portugal national football team", "name": "Portugal national team", "slug": "nt-portugal", "country": "Portugal", "search": ["Portugal"]},
+ {"title": "Italy national football team", "name": "Italy national team", "slug": "nt-italy", "country": "Italy", "search": ["Italy"]},
+ {"title": "Netherlands national football team", "name": "Netherlands national team", "slug": "nt-netherlands", "country": "Netherlands|The Netherlands", "search": ["Netherlands", "Holland"]},
+ {"title": "Belgium national football team", "name": "Belgium national team", "slug": "nt-belgium", "country": "Belgium", "search": ["Belgium"]}
 ]

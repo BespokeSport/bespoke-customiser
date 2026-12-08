@@ -3,8 +3,9 @@
  * BEspoke Sport — the professional club badge check: the order's side.
  *
  * The customiser compares every badge upload with the badges of the Premier
- * League, Championship, League One, League Two and Scottish Premiership clubs
- * (assets/badge-check.json; see "THE PROFESSIONAL CLUB BADGE CHECK" in
+ * League, Championship, League One, League Two and Scottish Premiership clubs,
+ * plus the big European clubs and national teams in
+ * tools/badge-check/extra-clubs.json (assets/badge-check.json; see "THE PROFESSIONAL CLUB BADGE CHECK" in
  * customiser.html, and tools/badge-check/ for how the list is built). A
  * match warns the customer; if they carry on ("This is a mistake,
  * continue"), the order line keeps `badge_flag`: the club it looked like

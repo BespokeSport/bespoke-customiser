@@ -1571,6 +1571,9 @@ Live runs the new shop. Launch file `bespoke-launch-2026-10-29-0722.json`
   printf placeholders (it wrote "1 %dmm") and invented brand names (it added
   "adidas"). `nextLabel()` in customiser.html no longer lowercases the step name
   on German pages.
+- **1.5.34 — national teams in the badge check (8 Dec).** See §6.32. 14 national team crests
+  (the home nations, Republic of Ireland, and the big football nations) added to
+  tools/badge-check/extra-clubs.json; assets/badge-check.json rebuilt (159 clubs). Includes 1.5.33.
 - **1.5.33 — sticker box fixed on the live checkout (8 Dec).** See §6.32. On live, 1.5.32's box broke
   the page: tiles scattered, the box's border wrapped round the billing details, the order summary
   dropped to the bottom, and picks didn't highlight. Cause: the checkout floats billing left and the
@@ -2002,6 +2005,20 @@ the checkout must allow for both:
   in `wp_footer` (flagged by `$GLOBALS['bespoke_free_stickers_shown']`).
   3 tiles across (3 + 2) in the billing column and on phones; 4 nations = 4
   across, 2 on phones.
+
+**1.5.34 (8 Dec 2026): national teams in the badge check.** Nick said yes to
+adding national team badges. extra-clubs.json now ends with 14 national
+teams: England, Scotland, Wales, Republic of Ireland, Northern Ireland,
+Brazil, Argentina, France, Germany, Spain, Portugal, Italy, Netherlands,
+Belgium (slugs `nt-…`, names "England national team" etc., so the warning
+reads "This looks like the England national team badge"). Wikipedia's
+picture for each team article is its crest. TheSportsDB's senior Ireland team
+isn't found by the free search, so Ireland's second picture is the U21 badge
+(the older FAI crest; Wikipedia's is the 2024 one). Test (159 clubs, 464
+fingerprints): copies 98%, other versions 88%, grassroots + all 127 readable
+flags in assets/flags: 8 caught, every one a real professional or national
+badge (the new one is a past order's Northern Ireland FA crest). No flag came
+closer than 0.203 (limit 0.13).
 
 ## 7. Tooling notes (for you, on the new machine)
 

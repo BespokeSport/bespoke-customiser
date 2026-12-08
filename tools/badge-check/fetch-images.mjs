@@ -36,9 +36,10 @@ async function getFile(u, to) {
 }
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const clubs = JSON.parse(readFileSync(dir + '/clubs.json', 'utf8'));
-// Clubs outside the five leagues (the big European ones, Nick 8 Dec 2026):
-// extra-clubs.json, added here so a new season's fetch-clubs.mjs keeps them.
-// Each gives its own name, slug, TheSportsDB spellings and country.
+// Clubs outside the five leagues (the big European ones, and the national
+// teams: Nick 8 Dec 2026): extra-clubs.json, added here so a new season's
+// fetch-clubs.mjs keeps them. Each gives its own name, slug, TheSportsDB
+// spellings and country.
 const extraFile = fileURLToPath(new URL('./extra-clubs.json', import.meta.url));
 for (const x of JSON.parse(readFileSync(extraFile, 'utf8'))) {
   const had = clubs.find(c => c.title === x.title);
