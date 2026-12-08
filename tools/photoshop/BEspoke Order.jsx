@@ -555,6 +555,7 @@ app.bringToFront();
         doc.saveAs(designOut, new PhotoshopSaveOptions(), false, Extension.LOWERCASE);
         var res = doc.resolution;
         step('The colours', function () { colourZones(doc, order, notes); });
+        step('Patterns the sleeve leaves out', function () { hideUnusedPatterns(doc, order, notes); });
         var tpl = findPadTemplates(doc);
         var boxes = padBoxes(doc);
         var files = badgeFiles(order, folder, notes);
@@ -736,6 +737,24 @@ app.bringToFront();
             }
             if (!hits) notes.push('No "' + zone.name + '" layer in ' + order.design.label + ': set it to ' + colour + ' by hand');
         }
+    }
+
+    // Sleeves only: a pattern layer the sleeve page has no colour for isn't on
+    // the sleeve, so it is hidden rather than printed in the file's own colour
+    // (Ice's fade is on the shin pads but not the sleeves; Nick, 8 Dec 2026).
+    function hideUnusedPatterns(doc, order, notes) {
+        var used = {}, zones = order.zones || [];
+        for (var z = 0; z < zones.length; z++) used[zoneKey(zones[z].name)] = true;
+        var layers = visibleLayers(doc), hidden = [], seen = {};
+        for (var i = 0; i < layers.length; i++) {
+            var l = layers[i];
+            if (l.typename === 'LayerSet') continue;
+            var k = zoneKey(l.name);
+            if (k.indexOf('pattern') !== 0 || used[k]) continue;
+            l.visible = false;
+            if (!seen[k]) { seen[k] = true; hidden.push('"' + l.name + '"'); }
+        }
+        if (hidden.length) notes.push('Hidden ' + hidden.join(', ') + ': the sleeve page has no colour for ' + (hidden.length > 1 ? 'them' : 'it'));
     }
     // Every layer and group that shows (not inside a hidden group), top first.
     function visibleLayers(parent) {
