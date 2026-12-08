@@ -54,8 +54,12 @@ app.bringToFront();
     var SHIN_SIZE_NAMES = { Small: 'Small 15cm', Medium: 'Medium 17cm', Large: 'Large' };
     var DEFAULT_SHIN_ORDERS = '//DS718/nld/BEspoke/Shin Pads/0 ORDERS';
     // Website design names that differ from the design file's name.
-    // Sniper is the sleeves' old name for Banana (Nick, 8 Dec 2026).
-    var SHIN_ALIASES = { grungearrow: 'arrowgrunge', splat: 'paintsplat', sniper: 'banana' };
+    // Sniper is the sleeves' old name for Banana, and Stripe (now "Chevron
+    // Stripe") prints from "00 Chevron Stripes" (Nick, 8 Dec 2026).
+    var SHIN_ALIASES = {
+        grungearrow: 'arrowgrunge', splat: 'paintsplat', sniper: 'banana',
+        stripe: 'chevronstripes', chevronstripe: 'chevronstripes'
+    };
     // Shin pad sleeves print from the shin pad design files, placed into
     // Nick's sleeve sheets: two groups whose layer masks are the sleeves
     // (Nick, 8 Dec 2026).
