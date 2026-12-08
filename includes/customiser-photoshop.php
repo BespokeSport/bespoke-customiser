@@ -31,6 +31,12 @@
  * "Shin pads" below. Sleeves are built from the shin pad design files,
  * placed into Nick's Small / Medium / Large Sleeve sheets.
  *
+ * Grip socks (1.5.36): Nick's template has every size side by side, each
+ * a smart object with its own badge box, name and number. The script fills
+ * in the ordered size with the customer's words, fonts, colours and badge
+ * in the template's own places; the customer's drag positions are not used
+ * (Nick, 8 Dec 2026: "use my template and just populate").
+ *
  * @package BEspoke_Customiser
  */
 
@@ -57,9 +63,9 @@ function bespoke_ps_is_armband( $customisation ) {
 
 /**
  * Which Photoshop build an order line gets: 'armbands', 'shinpads',
- * 'sleeves' or ''. Shin pads and sleeves only as their own product types:
- * grip socks are printed differently. Sleeves are the shin pad design
- * files placed into Nick's sleeve sheets (Nick, 8 Dec 2026).
+ * 'sleeves', 'gripsocks' or ''. Each only as its own product type. Sleeves
+ * are the shin pad design files placed into Nick's sleeve sheets (Nick,
+ * 8 Dec 2026); grip socks fill in Nick's grip sock template.
  *
  * @param array $customisation Decoded _bespoke_customisation.
  * @return string
@@ -68,19 +74,31 @@ function bespoke_ps_kind( $customisation ) {
 	if ( bespoke_ps_is_armband( $customisation ) ) {
 		return 'armbands';
 	}
-	$type = (string) ( $customisation['type'] ?? '' );
-	if ( $type === 'shinpads' ) {
-		return 'shinpads';
-	}
-	return $type === 'shinpad_sleeves' ? 'sleeves' : '';
+	$kinds = [ 'shinpads' => 'shinpads', 'shinpad_sleeves' => 'sleeves', 'gripsocks' => 'gripsocks' ];
+	return $kinds[ (string) ( $customisation['type'] ?? '' ) ] ?? '';
 }
 
 /** The order file for one line, whichever product it is. */
 function bespoke_ps_build_payload( $order, $item, $customisation ) {
 	$kind = bespoke_ps_kind( $customisation );
+	if ( $kind === 'gripsocks' ) {
+		return bespoke_ps_payload_gripsocks( $order, $item, $customisation );
+	}
 	return $kind === 'shinpads' || $kind === 'sleeves'
 		? bespoke_ps_payload_shinpads( $order, $item, $customisation, $kind )
 		: bespoke_ps_payload( $order, $item, $customisation );
+}
+
+/** The club name for the order's folder: the checkout's club, else the company, else the customer. */
+function bespoke_ps_club( $order ) {
+	$club = trim( (string) $order->get_meta( '_billing_club' ) );
+	if ( $club === '' ) {
+		$club = trim( (string) $order->get_billing_company() );
+	}
+	if ( $club === '' ) {
+		$club = trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() );
+	}
+	return $club;
 }
 
 /* ── The button, under the order line's spec card ───────────────────────── */
@@ -130,7 +148,7 @@ function bespoke_ps_export() {
 
 	$customisation = json_decode( (string) $item->get_meta( '_bespoke_customisation' ), true );
 	if ( ! is_array( $customisation ) || bespoke_ps_kind( $customisation ) === '' ) {
-		wp_die( 'This order line is not an armband, shin pads or sleeves.', 400 );
+		wp_die( 'This order line is not an armband, shin pads, sleeves or grip socks.', 400 );
 	}
 
 	$payload = bespoke_ps_build_payload( $order, $item, $customisation );
@@ -217,7 +235,7 @@ add_action( 'admin_notices', function () {
 	if ( empty( $_GET['bespoke_ps_none'] ) ) {
 		return;
 	}
-	echo '<div class="notice notice-warning is-dismissible"><p>None of the chosen orders has an armband, shin pads or sleeves to download for Photoshop.</p></div>';
+	echo '<div class="notice notice-warning is-dismissible"><p>None of the chosen orders has an armband, shin pads, sleeves or grip socks to download for Photoshop.</p></div>';
 } );
 
 /**
@@ -232,13 +250,7 @@ function bespoke_ps_payload( $order, $item, $customisation ) {
 	$d    = (array) ( $customisation['data'] ?? [] );
 	$type = (string) ( $customisation['type'] ?? '' );
 
-	$club = trim( (string) $order->get_meta( '_billing_club' ) );
-	if ( $club === '' ) {
-		$club = trim( (string) $order->get_billing_company() );
-	}
-	if ( $club === '' ) {
-		$club = trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() );
-	}
+	$club = bespoke_ps_club( $order );
 
 	// "28cm" → 28. Thickness: the alt background is the 8cm band.
 	$size_cm   = (int) preg_replace( '/[^0-9]/', '', (string) ( $d['size'] ?? '' ) );
@@ -489,13 +501,7 @@ function bespoke_ps_payload_shinpads( $order, $item, $customisation, $kind = 'sh
 	$pos     = (array) ( $d['positions'] ?? [] );
 	$badge   = (array) ( $d['badge'] ?? [] );
 
-	$club = trim( (string) $order->get_meta( '_billing_club' ) );
-	if ( $club === '' ) {
-		$club = trim( (string) $order->get_billing_company() );
-	}
-	if ( $club === '' ) {
-		$club = trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() );
-	}
+	$club = bespoke_ps_club( $order );
 
 	// "SMALL" / "Medium" / "L" … → Small, Medium or Large.
 	$raw_size = trim( (string) ( $d['size'] ?? '' ) );
@@ -578,6 +584,121 @@ function bespoke_ps_payload_shinpads( $order, $item, $customisation, $kind = 'sh
 		'preview'   => (string) ( $d['preview_url'] ?? '' ),
 		'positions' => $all ? 'exact' : 'left pad copied across',
 	];
+}
+
+/* ── Grip socks ─────────────────────────────────────────────────────────────
+ * Everything comes from the customer's choices except where things sit:
+ * the script uses the places in Nick's template (see the header). Each sock
+ * carries its own name and number, since the customer can make them
+ * differ; a removed name, number or badge goes out as nothing. */
+
+/**
+ * Everything the script needs for one line of grip socks.
+ *
+ * @param WC_Order              $order
+ * @param WC_Order_Item_Product $item
+ * @param array                 $customisation
+ * @return array
+ */
+function bespoke_ps_payload_gripsocks( $order, $item, $customisation ) {
+	$d       = (array) ( $customisation['data'] ?? [] );
+	$colours = (array) ( $d['colours'] ?? [] );
+	$fonts   = (array) ( $d['fonts'] ?? [] );
+	$hidden  = (array) ( $d['hidden_elements'] ?? [] );
+	$badge   = (array) ( $d['badge'] ?? [] );
+
+	// The line's own options: "UK 7-9 (L)" and "Outside Facing" /
+	// "Inside & Outside Facing (extra £2)", on the line or its variation.
+	$options = [];
+	$variation = $item->get_variation_id() ? wc_get_product( $item->get_variation_id() ) : null;
+	if ( $variation ) {
+		foreach ( (array) $variation->get_attributes() as $key => $value ) {
+			$options[ strtolower( (string) $key ) ] = is_scalar( $value ) ? (string) $value : '';
+		}
+	}
+	foreach ( $item->get_meta_data() as $meta ) {
+		if ( is_scalar( $meta->value ) && strpos( (string) $meta->key, '_' ) !== 0 ) {
+			$options[ strtolower( (string) $meta->key ) ] = (string) $meta->value;
+		}
+	}
+	$print_label = '';
+	$size_option = '';
+	foreach ( $options as $key => $value ) {
+		if ( strpos( $key, 'outside' ) !== false || strpos( $key, 'facing' ) !== false ) {
+			$print_label = $value;
+		} elseif ( $key === 'size' || $key === 'pa_size' ) {
+			$size_option = $value;
+		}
+	}
+	$both = $print_label !== '' ? stripos( $print_label, 'inside' ) !== false : ( $d['bg_variant'] ?? '' ) === 'alt';
+
+	$raw_size = trim( (string) ( $d['size'] ?? '' ) );
+	$size     = bespoke_ps_sock_size( $raw_size );
+	if ( $size === '' ) {
+		$size = bespoke_ps_sock_size( $size_option );
+	}
+
+	$images = [];
+	if ( ! empty( $badge['url'] ) ) {
+		$images['club'] = bespoke_ps_image( (string) $badge['url'] );
+	}
+
+	$socks = [];
+	foreach ( [ 'L' => 'left', 'R' => 'right' ] as $side => $word ) {
+		$sock  = [ 'name' => null, 'number' => null, 'badge' => false ];
+		$words = trim( (string) ( $d[ $word ]['name'] ?? '' ) );
+		if ( $words !== '' && ! in_array( 'name' . $side, $hidden, true ) ) {
+			$sock['name'] = [ 'text' => $words, 'font' => (string) ( $fonts['name'] ?? '' ), 'colour' => (string) ( $colours['name_text'] ?? '' ) ];
+		}
+		$number = trim( (string) ( $d[ $word ]['number'] ?? '' ) );
+		if ( $number !== '' && ! in_array( 'num' . $side, $hidden, true ) ) {
+			$sock['number'] = [ 'text' => $number, 'font' => (string) ( $fonts['number'] ?? '' ), 'colour' => (string) ( $colours['number_text'] ?? '' ) ];
+		}
+		$sock['badge']  = isset( $images['club'] ) && ! in_array( 'badge' . $side, $hidden, true );
+		$socks[ $side ] = $sock;
+	}
+
+	return [
+		'format'   => 'bespoke-photoshop-1',
+		'kind'     => 'gripsocks',
+		'made'     => gmdate( 'c' ),
+		'order'    => (string) $order->get_order_number(),
+		'item_id'  => (int) $item->get_id(),
+		'club'     => bespoke_ps_club( $order ),
+		'customer' => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
+		'product'  => $item->get_name(),
+		'type'     => (string) ( $customisation['type'] ?? '' ),
+		'quantity' => (int) $item->get_quantity(),
+		'size'     => $size,
+		'size_raw' => $raw_size !== '' ? $raw_size : $size_option,
+		'print'    => $both ? 'both' : 'outside',
+		'print_label' => $print_label,
+		// No design to choose: the label names the product in file names.
+		'design'   => [ 'slug' => '', 'label' => 'Grip socks' ],
+		'socks'    => $socks,
+		'images'   => $images,
+		'notes'    => (string) ( $d['notes'] ?? '' ),
+		'preview'  => (string) ( $d['preview_url'] ?? '' ),
+	];
+}
+
+/**
+ * A grip sock size as the template names it: "S", "XL", "UK 7-9 (L)",
+ * "Medium"… → S, M, L or XL; '' when it can't be told.
+ *
+ * @param string $raw
+ * @return string
+ */
+function bespoke_ps_sock_size( $raw ) {
+	$s = strtoupper( trim( (string) $raw ) );
+	if ( preg_match( '/\((XL|L|M|S)\)/', $s, $m ) ) {
+		return $m[1];
+	}
+	if ( strpos( $s, 'XL' ) === 0 || strpos( $s, 'EXTRA' ) === 0 ) {
+		return 'XL';
+	}
+	$first = substr( $s, 0, 1 );
+	return in_array( $first, [ 'S', 'M', 'L' ], true ) ? $first : '';
 }
 
 /** A spot on pad (or sleeve) L or R → fractions of that pad (see above). */

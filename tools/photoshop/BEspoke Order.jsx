@@ -31,6 +31,8 @@
 // Shin pads (4 Nov 2026) and shin pad sleeves (8 Dec 2026) build from the
 // shin pad design files in Shin Pads\00 Designs; sleeves then go into Nick's
 // Small / Medium / Large Sleeve sheets in Shin Sleeves (see buildSleeves).
+// Grip socks (8 Dec 2026) fill in Nick's grip sock template (see
+// buildGripSocks).
 //
 // Written for Nick's "5cm Armband V5.psd" and "8cm Armband V5.psd", 3 Nov 2026.
 // The order file comes from includes/customiser-photoshop.php.
@@ -69,6 +71,19 @@ app.bringToFront();
         Large: '//DS718/nld/BEspoke/Shin Sleeves/Large Sleeve.psd'
     };
     var DEFAULT_SLEEVE_ORDERS = '//DS718/nld/BEspoke/Shin Sleeves/Orders';
+    // Grip socks: Nick's template, "Grip Socks Main 26 V3.psd" in the grip
+    // sock orders folder, holds every size side by side as a smart object
+    // ("Small", "Medium", "Large", "EXTRA LARGE"), each with a badge box
+    // called "Badge", a name and a number in it (Nick, 8 Dec 2026). The
+    // newest "Grip Socks Main…" file there is used, so a V4 counts.
+    var DEFAULT_GRIP_ORDERS = '//DS718/nld/BEspoke/Grip Socks/Orders';
+    var GRIP_SIZES = { S: ['small'], M: ['medium', 'med'], L: ['large'], XL: ['extralarge', 'xl'] };
+    var GRIP_SIZE_WORDS = { S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra Large' };
+    // Each size's badge box [left, top, right, bottom] inside its smart
+    // object, measured from those "Badge" shapes, for when one can't be read.
+    var GRIP_BADGE_DEFAULT = { S: [203, 83, 537, 417], M: [169, 84, 629, 544], L: [129, 97, 700, 668], XL: [115, 97, 771, 753] };
+    // The template's gap between one size and the next.
+    var GRIP_GAP = 50;
     // Each sleeve (its group's mask) in those sheets, measured 8 Dec 2026,
     // for when a mask can't be read.
     var SLEEVE_DEFAULT = {
@@ -206,7 +221,7 @@ app.bringToFront();
     }
     // Each product files into its own orders folder: armbands into
     // Armbands\Orders, shin pads into Shin Pads\0 ORDERS, sleeves into
-    // Shin Sleeves\Orders.
+    // Shin Sleeves\Orders, grip socks into Grip Socks\Orders.
     var roots = {};
     function ordersRootFor(kind) {
         var rootKey = kind || 'armbands';
@@ -214,6 +229,7 @@ app.bringToFront();
         var key = 'orders', fallback = DEFAULT_ORDERS, word = 'armband';
         if (kind === 'shinpads') { key = 'ordersShin'; fallback = DEFAULT_SHIN_ORDERS; word = 'shin pad'; }
         if (kind === 'sleeves') { key = 'ordersSleeves'; fallback = DEFAULT_SLEEVE_ORDERS; word = 'shin pad sleeve'; }
+        if (kind === 'gripsocks') { key = 'ordersGrip'; fallback = DEFAULT_GRIP_ORDERS; word = 'grip sock'; }
         var f = new Folder(onThisPC(settings[key] || fallback));
         if (!f.exists) {
             f = Folder.selectDialog('Choose your ' + word + ' orders folder (the one holding the club folders)');
@@ -269,6 +285,7 @@ app.bringToFront();
                 } else {
                     if (o.kind === 'shinpads') saved = buildShinPads(o, folder, notes);
                     else if (o.kind === 'sleeves') saved = buildSleeves(o, folder, notes);
+                    else if (o.kind === 'gripsocks') saved = buildGripSocks(o, folder, notes);
                     else saved = build(o, folder, notes);
                     madeThisRun[builtFile.fsName] = true;
                 }
@@ -687,6 +704,164 @@ app.bringToFront();
         layer.translate(new UnitValue(box.x0 + box.w / 2 - px, 'px'), new UnitValue(box.y0 + box.h / 2 - py, 'px'));
     }
 
+    // ── Grip socks ──────────────────────────────────────────────────────────
+    // The ordered size's smart object in Nick's template is filled in with
+    // the customer's name, number, fonts, colours and badge, each in the
+    // template's own place (Nick, 8 Dec 2026: "use my template and just
+    // populate"), moved to the top left, and the other sizes hidden. One
+    // print: Nick duplicates it for the other sock and the insides. A right
+    // sock that differs from the left gets its own print beside it.
+    function buildGripSocks(order, folder, notes) {
+        var master = gripMaster();
+        if (!master) throw new Error('No "Grip Socks Main" template in ' + decodeURI(ordersRootFor('gripsocks').name));
+        if (!GRIP_SIZES[order.size]) throw new Error('The order\'s size ("' + (order.size_raw || order.size || 'none') + '") is not one the template has');
+
+        var doc = app.open(master);
+        var out = outputFile(order, folder);
+        doc.saveAs(out, new PhotoshopSaveOptions(), false, Extension.LOWERCASE);
+
+        // The sizes are the smart objects named after them; the top left of
+        // the lot is where the print goes, as on Nick's own sheets.
+        var print = null, left = 1e9, top = 1e9;
+        for (var i = 0; i < doc.layers.length; i++) {
+            var l = doc.layers[i];
+            if (l.typename === 'LayerSet' || l.kind !== LayerKind.SMARTOBJECT) continue;
+            var size = gripSizeOf(l.name);
+            if (!size) continue;
+            var b = pxBounds(l.bounds);
+            if (b[0] < left) left = b[0];
+            if (b[1] < top) top = b[1];
+            if (size === order.size && !print) print = l;
+            else l.visible = false;
+        }
+        if (!print) throw new Error('No "' + GRIP_SIZE_WORDS[order.size] + '" smart object in ' + decodeURI(master.name));
+        print.visible = true;
+        var pb = pxBounds(print.bounds);
+        print.translate(new UnitValue(left - pb[0], 'px'), new UnitValue(top - pb[1], 'px'));
+
+        var socks = order.socks || {};
+        var sockL = socks.L || {}, sockR = socks.R || {};
+        var second = null;
+        if (sockKey(sockL) !== sockKey(sockR)) {
+            // "New Smart Object via Copy", so changing one doesn't change the other.
+            doc.activeLayer = print;
+            executeAction(sTID('placedLayerMakeCopy'), undefined, DialogModes.NO);
+            second = doc.activeLayer;
+            second.translate(new UnitValue(pb[2] - pb[0] + GRIP_GAP, 'px'), new UnitValue(0, 'px'));
+            second.name = GRIP_SIZE_WORDS[order.size] + ' RIGHT';
+            print.name = GRIP_SIZE_WORDS[order.size] + ' LEFT';
+        }
+        var files = badgeFiles(order, folder, notes);
+        fillSock(doc, print, sockL, order.size, files, notes, second ? 'Left sock: ' : '');
+        if (second) fillSock(doc, second, sockR, order.size, files, notes, 'Right sock: ');
+        if (sockKey(sockL) === '||0' && sockKey(sockR) === '||0') notes.push('The socks have no name, number or badge');
+
+        var qty = Math.max(1, order.quantity || 1);
+        var both = order.print === 'both';
+        notes.push((both ? 4 : 2) * qty + ' prints needed (' + qty + (qty > 1 ? ' pairs, ' : ' pair, ') +
+            (both ? 'inside and outside' : 'outside only') + ')' + (second ? ': half of them left, half right' : ''));
+        if (order.notes) notes.push('Customer note: ' + order.notes);
+        doc.save();
+        return out.fsName;
+    }
+    // The newest "Grip Socks Main…" file in the grip sock orders folder.
+    function gripMaster() {
+        var all = ordersRootFor('gripsocks').getFiles();
+        var best = null, bestTime = -1;
+        for (var i = 0; i < all.length; i++) {
+            var f = all[i];
+            if (f instanceof Folder || !/^grip socks main.*\.psd$/i.test(decodeURI(f.name))) continue;
+            var t = f.modified ? f.modified.getTime() : 0;
+            if (t > bestTime) { best = f; bestTime = t; }
+        }
+        return best;
+    }
+    function gripSizeOf(name) {
+        var n = norm(name);
+        for (var k in GRIP_SIZES) {
+            if (!GRIP_SIZES.hasOwnProperty(k)) continue;
+            for (var j = 0; j < GRIP_SIZES[k].length; j++) if (n === GRIP_SIZES[k][j]) return k;
+        }
+        return '';
+    }
+    // What goes on a sock, to tell whether the two differ.
+    function sockKey(s) {
+        return (s.name ? s.name.text : '') + '|' + (s.number ? s.number.text : '') + '|' + (s.badge ? 1 : 0);
+    }
+    // One print: its smart object opened, filled in, saved and closed.
+    function fillSock(doc, layer, sock, size, files, notes, prefix) {
+        doc.activeLayer = layer;
+        executeAction(sTID('placedLayerEditContents'), new ActionDescriptor(), DialogModes.NO);
+        var inner = app.activeDocument;
+        if (inner.name === doc.name) throw new Error('Photoshop did not open the inside of "' + layer.name + '"');
+        var said = [];
+        try {
+            fillSockInside(inner, sock, size, files, said);
+        } finally {
+            inner.close(SaveOptions.SAVECHANGES);
+            app.activeDocument = doc;
+        }
+        for (var i = 0; i < said.length; i++) notes.push(prefix + said[i]);
+    }
+    // Inside one size: the number is the text that is only digits, the name
+    // the tallest other text (the small "MED" is the size label), and the
+    // badge box the layer called "Badge". Each new name and number copies
+    // its example's look and place, standing as tall as it does but kept
+    // between the corner marks; then the examples and the box are hidden
+    // (the box would print black).
+    function fillSockInside(inner, sock, size, files, notes) {
+        function step(name, fn) {
+            try { fn(); } catch (e) { notes.push(name + ' went wrong: ' + e.message + (e.line ? ' (script line ' + e.line + ')' : '')); }
+        }
+        var res = inner.resolution;
+        var w = inner.width.as('px');
+        var nameEx = null, numberEx = null, badgeBox = null, tallest = 0, marks = 0;
+        for (var i = 0; i < inner.layers.length; i++) {
+            var l = inner.layers[i];
+            if (l.typename === 'LayerSet') continue;
+            var b = pxBounds(l.bounds);
+            if (l.kind === LayerKind.TEXT) {
+                var words = trim(l.textItem.contents);
+                if (/^\d+$/.test(words)) { if (!numberEx) numberEx = l; }
+                else if (words && b[3] - b[1] > tallest) { nameEx = l; tallest = b[3] - b[1]; }
+                continue;
+            }
+            if (norm(l.name) === 'badge') { if (!badgeBox) badgeBox = l; continue; }
+            // A corner mark: small, against the left edge.
+            if (b[0] <= 2 && b[2] - b[0] > 0 && b[2] - b[0] < w * 0.15 && b[2] > marks) marks = b[2];
+        }
+        var room = w - 2 * (marks || w * 0.1);
+        step('The name', function () { sockText(inner, nameEx, sock.name, room, res, notes, 'name'); });
+        step('The number', function () { sockText(inner, numberEx, sock.number, room, res, notes, 'number'); });
+        step('The badge', function () { sockBadge(inner, badgeBox, sock.badge ? files.club : null, size, notes); });
+        if (nameEx) nameEx.visible = false;
+        if (numberEx) numberEx.visible = false;
+        if (badgeBox) badgeBox.visible = false;
+    }
+    function sockText(inner, example, t, room, res, notes, word) {
+        if (!t) return;
+        if (!example) { notes.push('No example ' + word + ' in the template, so "' + t.text + '" is left off'); return; }
+        var b = pxBounds(example.bounds);
+        var h = b[3] - b[1];
+        makeTextAt(inner, example, t, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, h, res, notes, { height: h, width: room }, example);
+    }
+    // The badge fills its box (whichever way is tighter), centred on it.
+    function sockBadge(inner, boxLayer, file, size, notes) {
+        if (!file) return;
+        var box = boxLayer ? pxBounds(boxLayer.bounds) : null;
+        var bw = box ? box[2] - box[0] : 0, bh = box ? box[3] - box[1] : 0;
+        if (!box || bw < 10 || bh < 10 || bw > inner.width.as('px') * 0.98) box = GRIP_BADGE_DEFAULT[size];
+        if (!boxLayer) notes.push('No "Badge" box in the template, so the badge went in the usual place: check it');
+        inner.activeLayer = boxLayer || inner.layers[0];
+        var pic = placeFile(file);
+        pic.name = 'Club badge';
+        if (isBlank(pic)) throw new Error('the picture placed as an empty layer');
+        var p = pxBounds(pic.bounds);
+        var pct = Math.min((box[2] - box[0]) / (p[2] - p[0]), (box[3] - box[1]) / (p[3] - p[1])) * 100;
+        pic.resize(pct, pct, AnchorPosition.MIDDLECENTER);
+        moveCentre(pic, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2);
+    }
+
     // "00 Relentless.psd" for Relentless. A file that starts with a number
     // wins over one that doesn't ("00 Viper" over an older "Viper").
     function findShinDesign(design) {
@@ -910,10 +1085,11 @@ app.bringToFront();
     function psdStem(order) {
         if (order.kind === 'shinpads') return safeName(order.order + ' ' + order.design.label + ' shin pads ' + SHIN_SIZE_NAMES[order.size]);
         if (order.kind === 'sleeves') return safeName(order.order + ' ' + order.design.label + ' sleeves ' + order.size);
+        if (order.kind === 'gripsocks') return safeName(order.order + ' grip socks ' + (GRIP_SIZE_WORDS[order.size] || order.size));
         return safeName(order.order + ' ' + order.design.label + ' ' + order.size_cm + 'cm ' + order.thickness + 'cm band' + (order.inside ? ' double-sided' : ''));
     }
     function sizeText(order) {
-        return order.kind === 'shinpads' || order.kind === 'sleeves' ? String(order.size) : order.size_cm + 'cm';
+        return order.kind === 'shinpads' || order.kind === 'sleeves' || order.kind === 'gripsocks' ? String(order.size) : order.size_cm + 'cm';
     }
     // <folder>/<order> <design> <size>cm <thickness>cm band.psd, never over an existing file
     function outputFile(order, folder) {
@@ -1373,8 +1549,10 @@ app.bringToFront();
         }
     }
     function findFont(label) {
-        if (!label) return '';
+        // A web font list ('"Arial Black", Arial, sans-serif') means its first font.
+        label = String(label || '').split(',')[0];
         var want = norm(label);
+        if (!want) return '';
         if (fontCache[want] !== undefined) return fontCache[want];
         var exact = [want];
         if (FONT_ALIASES[want]) exact.unshift(FONT_ALIASES[want]);
