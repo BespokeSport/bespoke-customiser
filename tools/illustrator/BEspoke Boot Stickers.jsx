@@ -169,14 +169,15 @@
         try {
             var data = readOrderFile(picked[p]);
             if (data.format === 'bespoke-illustrator-batch-1') {
-                for (var q = 0; q < data.orders.length; q++) jobs.push({ order: data.orders[q], file: null });
+                for (var q = 0; q < data.orders.length; q++) jobs.push({ order: data.orders[q], file: null, src: picked[p] });
             } else {
-                jobs.push({ order: data, file: picked[p] });
+                jobs.push({ order: data, file: picked[p], src: picked[p] });
             }
         } catch (e) {
             report.push(decodeURI(picked[p].name) + '\n  - ' + e.message);
         }
     }
+    var allJobs = jobs.slice(0);
     var firstOf = {};
     for (var g = 0; g < jobs.length; g++) {
         var key = String(jobs[g].order.order);
@@ -214,16 +215,16 @@
             var group = [job].concat(job.more || []);
             try {
                 if (!o || o.format !== 'bespoke-illustrator-1') throw new Error('This is not a BEspoke boot sticker order');
-                // A one-order file already in an order folder is built there.
+                // An order file already in an order folder is built there.
                 var folder = null;
-                if (job.file && inOrderFolder(job.file.parent)) folder = job.file.parent;
+                if (job.src && inOrderFolder(job.src.parent)) folder = job.src.parent;
                 var filed = !folder;
                 if (filed) {
                     folder = orderFolder(ordersFolder(), o, notes);
-                    for (var gj = 0; gj < group.length; gj++) fileOrder(group[gj], folder, notes);
+                    fileOrder(group, folder, notes);
                 }
                 var lines = [];
-                for (gj = 0; gj < group.length; gj++) lines.push(group[gj].order);
+                for (var gj = 0; gj < group.length; gj++) lines.push(group[gj].order);
                 var out = new File(folder.fsName + '/' + stem(o) + '.ai');
                 if (filed && out.exists) {
                     notes.push('Already built in ' + decodeURI(folder.name) + ', so skipped');
@@ -234,8 +235,26 @@
                 notes.push('Stopped: ' + e.message + (e.line ? ' (script line ' + e.line + ')' : ''));
             }
             var title = o ? o.order + ' ' + o.club + ': boot stickers' + (group.length > 1 ? ', ' + group.length + ' lines' : '') : 'Order';
+            notes = tally(notes);
             report.push(title + (saved ? '\n  Saved as ' + saved : '') +
                 (notes.length ? '\n  - ' + notes.join('\n  - ') : '\n  All done.'));
+        }
+        // A Bulk actions download is removed once every order in it is
+        // filed, as a single line's download is (Nick, 9 Dec 2026: order
+        // 8019's download stayed in the Orders folder).
+        var batches = {}, batchList = [];
+        for (var bj = 0; bj < allJobs.length; bj++) {
+            var b = allJobs[bj];
+            if (b.file || !b.src) continue;
+            var bk = b.src.fsName.toLowerCase();
+            if (!batches[bk]) { batches[bk] = { file: b.src, all: true }; batchList.push(bk); }
+            if (!b.filed) batches[bk].all = false;
+        }
+        for (bj = 0; bj < batchList.length; bj++) {
+            var bf = batches[batchList[bj]];
+            if (bf.all && bf.file.exists && !bf.file.remove()) {
+                report.push('Could not remove the download "' + decodeURI(bf.file.name) + '" (its orders are filed in their folders)');
+            }
         }
     } finally {
         for (var fk in flagDocs) {
@@ -782,17 +801,41 @@
         var i = s.indexOf('/bespoke/');
         return i < 0 ? s : s.slice(i + 9);
     }
-    // The order line's file saved into its folder; the downloaded one removed.
-    function fileOrder(job, folder, notes) {
-        var o = job.order;
+    // One file per order saved into its folder, holding all the order's
+    // lines (Nick, 9 Dec 2026: order 8019's 9 lines made 9 files); the
+    // downloaded one-line files removed.
+    function fileOrder(group, folder, notes) {
+        var o = group[0].order;
         var name = folder.fsName + '/' + safeName(o.order + ' ' + o.club + ' Boot stickers');
         var f = new File(name + '.json');
         for (var n = 2; madeThisRun[f.fsName]; n++) f = new File(name + ' (' + n + ').json');
         madeThisRun[f.fsName] = true;
-        writeText(f, toJson(o));
-        if (job.file && job.file.fsName.toLowerCase() !== f.fsName.toLowerCase() && !job.file.remove()) {
-            notes.push('Could not remove "' + decodeURI(job.file.name) + '" from ' + decodeURI(job.file.parent.name) + ' (a copy is in the order folder)');
+        var data = o;
+        if (group.length > 1) {
+            data = { format: 'bespoke-illustrator-batch-1', made: o.made, numbers: [String(o.order)], orders: [] };
+            for (var k = 0; k < group.length; k++) data.orders.push(group[k].order);
         }
+        writeText(f, toJson(data));
+        for (k = 0; k < group.length; k++) {
+            var job = group[k];
+            job.filed = true;
+            if (job.file && job.file.exists && job.file.fsName.toLowerCase() !== f.fsName.toLowerCase() && !job.file.remove()) {
+                notes.push('Could not remove "' + decodeURI(job.file.name) + '" from ' + decodeURI(job.file.parent.name) + ' (a copy is in the order folder)');
+            }
+        }
+    }
+    // The same note for many lines shown once, with how many times.
+    function tally(list) {
+        var seen = {}, out = [], counts = [];
+        for (var i = 0; i < list.length; i++) {
+            var key = '#' + list[i];
+            if (seen.hasOwnProperty(key)) { counts[seen[key]]++; continue; }
+            seen[key] = out.length;
+            out.push(list[i]);
+            counts.push(1);
+        }
+        for (i = 0; i < out.length; i++) if (counts[i] > 1) out[i] += ' (' + counts[i] + ' times)';
+        return out;
     }
     // The first of the names that is free (the picture is saved there) or
     // already holds this same picture. Null if the folder can't be written to.
