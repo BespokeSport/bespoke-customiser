@@ -1749,9 +1749,9 @@ function bespoke_render_admin_boot_stickers( $d, $item ) {
         if ( ! empty( $f['country'] ) ) {
             $rows[] = [ 'Country', esc_html( $f['country'] ) ];
             $rows[] = [ 'Shape', ( $f['shape'] ?? '' ) === 'rect' ? 'Rectangle' : 'Round' ];
-            $rows[] = [ 'Stock', ! empty( $f['stocked'] )
-                ? 'On the shelf'
-                : '<span style="color:#b26a00;">Order in — about 2 days</span>' ];
+            // No "Stock" row: every flag is made in the same 2-4 days. The old
+            // "Order in — about 2 days" only meant the website had no picture
+            // in that shape (Nick, 9 Dec 2026).
             if ( ! empty( $f['url'] ) ) {
                 $rows[] = [ 'Flag', '<img src="' . esc_url( $f['url'] ) . '" alt="" style="height:36px;width:auto;border:1px solid #eee;border-radius:3px;background:#fff;" />' ];
             }

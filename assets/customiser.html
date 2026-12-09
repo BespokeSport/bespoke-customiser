@@ -8972,7 +8972,11 @@ function bespokeBootFlagState(){
   return S.bootFlag;
 }
 
-/** Do we hold this country in this shape, or is it one to order in? */
+/**
+ * Does the website have a picture of this country in this shape? Only the
+ * preview cares: every flag is made the same way, in either shape, in the
+ * same 2-4 days (Nick, 9 Dec 2026), so nothing is "ordered in".
+ */
 function bespokeBootFlagStocked(country, shape){
   var has = BOOT_FLAGS[country] || '';
   return has.indexOf(shape === 'round' ? 'o' : 'r') !== -1;
@@ -8981,11 +8985,11 @@ function bespokeBootFlagStocked(country, shape){
 /**
  * Where a flag image lives. Round ones sit in their own folder.
  *
- * Any country can be made in either shape — if it is not on the shelf it is
- * ordered in, and that takes a couple of days. So when the shape asked for is
- * not held, this falls back to the one that is, purely so the preview has
- * something honest to show. The screen says which it is showing, and the
- * order carries the shape the customer actually chose.
+ * Any country can be made in either shape, but the website only has pictures
+ * of some in both. When the shape asked for has no picture, this falls back
+ * to the one that has, purely so the preview has something honest to show.
+ * The screen says which it is showing, and the order carries the shape the
+ * customer actually chose.
  */
 function bespokeBootFlagUrl(country, shape){
   if (!country || !BOOT_FLAGS[country]) return '';
@@ -9008,7 +9012,7 @@ function bespokeBootFlagShape(shape){
 function bespokeBootFlagCountry(country){
   var st = bespokeBootFlagState();
   st.country = country;
-  // The shape the customer chose is kept, whether or not it is on the shelf.
+  // The shape the customer chose is kept, whether or not there is a picture of it.
   bespokeBootFlagSync();
   if (typeof syncAll === 'function') syncAll();
 }
@@ -9037,12 +9041,14 @@ function bespokeBootFlagSync(){
     } else if (bespokeBootFlagStocked(st.country, st.shape)) {
       note.textContent = '';
     } else {
-      // Orderable, just not on the shelf. Say what the picture is showing so
-      // nobody thinks the shape silently changed on them.
+      // No picture in this shape. Say what the picture is showing so nobody
+      // thinks the shape silently changed on them. Nothing about extra days:
+      // every order takes the same 2-4 days, and "a couple of extra days"
+      // read as a promise of 2 (Nick, 9 Dec 2026).
       // Whole sentences, so each language can word them its own way.
       note.textContent = (st.shape === 'round')
-        ? bespokeT('We make this one to order, so allow a couple of extra days. The picture shows the rectangle version — yours will be round.')
-        : bespokeT('We make this one to order, so allow a couple of extra days. The picture shows the round version — yours will be rectangular.');
+        ? bespokeT('The picture shows the rectangle version — yours will be round.')
+        : bespokeT('The picture shows the round version — yours will be rectangular.');
     }
   }
   var sel = document.getElementById('boot-flag-country');
@@ -9548,7 +9554,7 @@ function applyBootStickerOverlay(stepId){
   var pos = S.pos.flag;
 
   // 10mm tall, in the rear view's units. The shape on show is the one asked
-  // for, or the one held when that has to be ordered in (see
+  // for, or the other one when that shape has no picture (see
   // bespokeBootFlagUrl): a round flag is as wide as it is tall, a
   // rectangle 1.6 times as wide.
   var round = bespokeBootFlagStocked(st.country, st.shape) ? (st.shape === 'round') : (st.shape !== 'round');

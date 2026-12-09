@@ -367,10 +367,10 @@ function bespoke_customiser_ui_strings_all() {
 		// The country names stay English: they go on the order as they are.
 		'Every flag can be made in either shape.'
 			=> __( 'Every flag can be made in either shape.', 'bespoke-customiser' ),
-		'We make this one to order, so allow a couple of extra days. The picture shows the rectangle version — yours will be round.'
-			=> __( 'We make this one to order, so allow a couple of extra days. The picture shows the rectangle version — yours will be round.', 'bespoke-customiser' ),
-		'We make this one to order, so allow a couple of extra days. The picture shows the round version — yours will be rectangular.'
-			=> __( 'We make this one to order, so allow a couple of extra days. The picture shows the round version — yours will be rectangular.', 'bespoke-customiser' ),
+		'The picture shows the rectangle version — yours will be round.'
+			=> __( 'The picture shows the rectangle version — yours will be round.', 'bespoke-customiser' ),
+		'The picture shows the round version — yours will be rectangular.'
+			=> __( 'The picture shows the round version — yours will be rectangular.', 'bespoke-customiser' ),
 		'Home nations'
 			=> __( 'Home nations', 'bespoke-customiser' ),
 		'Everywhere else'
