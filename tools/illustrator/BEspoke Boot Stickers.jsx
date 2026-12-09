@@ -447,8 +447,11 @@
         if (!g) {
             g = placePicture(layer, f.picture, 'bespoke-flag-' + safeName(country), notes);
             if (!g) { notes.push('No flag picture for ' + country + ': no flag made'); return null; }
+            var picName = String((f.picture && f.picture.filename) || '');
+            var otherShape = shape === 'rect' ? /^round/i.test(picName) : /^rect/i.test(picName);
             notes.push(country + ' flag: used the website\'s picture (low resolution), as ' +
-                (got.empty ? 'the "' + got.empty + '" artboard in ' + file + ' is empty' : file + ' has no "' + country + '" artboard'));
+                (got.empty ? 'the "' + got.empty + '" artboard in ' + file + ' is empty' : file + ' has no "' + country + '" artboard') +
+                (otherShape ? '. The website only has a ' + (shape === 'rect' ? 'ROUND' : 'RECTANGLE') + ' picture of it, so swap in a ' + (shape === 'rect' ? 'rectangle' : 'round') + ' one' : ''));
         } else if (got.near) {
             notes.push(country + ' flag: from the "' + got.near + '" artboard in ' + file);
         }
