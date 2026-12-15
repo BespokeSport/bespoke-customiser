@@ -64,7 +64,18 @@ add_action( 'woocommerce_cart_calculate_fees', function ( $cart ) {
 	if ( ! $rule || ! $cart->needs_shipping() ) {
 		return;
 	}
-	$fee = bespoke_duties_amount( $cart->get_cart_contents_total(), $cart->get_shipping_total(), $cart->get_cart_contents_count(), $rule );
+	// Only what's posted pays duty: a download in the same basket (the team
+	// sheet, 1.5.40) never crosses a border.
+	$goods = 0.0;
+	$count = 0;
+	foreach ( $cart->get_cart() as $line ) {
+		if ( isset( $line['data'] ) && $line['data'] instanceof WC_Product && ! $line['data']->needs_shipping() ) {
+			continue;
+		}
+		$goods += (float) ( $line['line_total'] ?? 0 );
+		$count += (int) ( $line['quantity'] ?? 0 );
+	}
+	$fee = bespoke_duties_amount( $goods, $cart->get_shipping_total(), $count, $rule );
 	if ( $fee <= 0 ) {
 		return;
 	}

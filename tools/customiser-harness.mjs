@@ -125,8 +125,93 @@ ${body}
 </body></html>`;
 }
 
+// The team sheet maker (assets/team-sheet.html) — its own page, not
+// customiser.html. /team_sheet.html, add ?wm for the paid-period watermark.
+// Fonts: Book Antiqua from Windows as a stand-in for the site's title font.
+const TS_STUB = `
+(function(){
+  var realFetch = window.fetch.bind(window);
+  var store = {};
+  window.__uploads = store; window.__sheet = null; window.__previews = []; window.__cartPayload = null;
+  var ok = function(data){ return Promise.resolve(new Response(JSON.stringify({ success:true, data:data }), { headers:{ 'Content-Type':'application/json' } })); };
+  window.fetch = function(url, opts){
+    url = String(url);
+    if (url.indexOf('/fake-ajax') !== -1 && opts && opts.body instanceof FormData) {
+      var fd = opts.body, action = fd.get('action');
+      if (action === 'bespoke_upload_badge' || action === 'bespoke_upload_preview') {
+        var f = fd.get(action === 'bespoke_upload_badge' ? 'badge' : 'preview');
+        // A data: URL, not blob:, so a reopened design (?restore) can still load it.
+        return new Promise(function(res){ var r = new FileReader(); r.onload = function(){ res(r.result); }; r.readAsDataURL(f); })
+          .then(function(u){ store[u] = f; if (action === 'bespoke_upload_preview') window.__previews.push(u); return ok({ url:u, filename:f.name }); });
+      }
+      if (action === 'bespoke_upload_team_sheet') {
+        window.__sheet = fd.get('sheet');
+        return ok({ token:'00000000-0000-4000-8000-000000000000' });
+      }
+      if (action === 'bespoke_add_to_cart') {
+        var o = {};
+        fd.forEach(function(v, k){ o[k] = (v instanceof Blob) ? '[blob]' : v; });
+        window.__cartPayload = o;
+        return ok({ cart_url:'#added' });
+      }
+    }
+    return realFetch(url, opts);
+  };
+})();`;
+
+function teamSheetPage(query) {
+  const raw = fs.readFileSync(path.join(repo, 'assets/team-sheet.html'), 'utf8');
+  const head = (raw.match(/<head[^>]*>([\s\S]*?)<\/head>/i) || [, ''])[1];
+  const styles = (head.match(/<style[^>]*>[\s\S]*?<\/style>/gi) || []).join('\n');
+  const body = (raw.match(/<body[^>]*>([\s\S]*)<\/body>/i) || [, raw])[1];
+  const config = {
+    productId: 1, productType: 'team_sheet', ajaxUrl: '/fake-ajax', nonce: 'x', assets: '/plugin-assets/',
+    watermark: /(^|&)wm(=|&|$)/.test(query), debug: true,
+    // ?restore: reopen the design last POSTed to /save?name=state.json, as
+    // "Amend" from the basket does.
+    restore: /(^|&)restore(=|&|$)/.test(query) && fs.existsSync(path.join(os.tmpdir(), 'bespoke-harness-out', 'state.json'))
+      ? { mode: 'edit', key: 'harnesskey', state: JSON.parse(fs.readFileSync(path.join(os.tmpdir(), 'bespoke-harness-out', 'state.json'), 'utf8')) }
+      : null,
+    fonts: [{ id: 'bespoke-font-0', label: 'Book Antiqua', url: '/test-fonts/BKANT.TTF' }]
+  };
+  return `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness: team sheet</title>
+<script>window.BespokeTeamSheet = ${JSON.stringify(config)};</script>
+<script>${TS_STUB}</script>
+</head><body style="margin:0;padding:20px;background:#0D0D0D;">
+${tagWarning(raw).replace(/customiser\.html/g, 'team-sheet.html')}
+${styles}
+${body}
+</body></html>`;
+}
+
 http.createServer((req, res) => {
   const [pathname, query = ''] = req.url.split('?');
+  // Test pages can POST a picture to /save?name=x.jpg to look at it full size:
+  // it lands in the temp folder's bespoke-harness-out.
+  if (req.method === 'POST' && pathname === '/save') {
+    const name = path.basename(new URLSearchParams(query).get('name') || 'out.bin').replace(/[^A-Za-z0-9._-]/g, '_');
+    const dir = path.join(os.tmpdir(), 'bespoke-harness-out');
+    fs.mkdirSync(dir, { recursive: true });
+    const chunks = [];
+    req.on('data', c => chunks.push(c));
+    req.on('end', () => { fs.writeFileSync(path.join(dir, name), Buffer.concat(chunks)); res.writeHead(200); res.end(path.join(dir, name)); });
+    return;
+  }
+  if (pathname.startsWith('/plugin-assets/') || pathname.startsWith('/test-fonts/')) {
+    const rel = decodeURIComponent(pathname).replace(/^\/(plugin-assets|test-fonts)\//, '');
+    const base = pathname.startsWith('/test-fonts/') ? 'C:/Windows/Fonts' : path.join(repo, 'assets');
+    const file = path.join(base, rel);
+    if (!file.startsWith(path.resolve(base)) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+    const types = { '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.TTF': 'font/ttf' };
+    res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    return res.end(fs.readFileSync(file));
+  }
+  if (pathname === '/team_sheet.html') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(teamSheetPage(query));
+  }
   // The professional club badge list, and pictures to upload in tests (HARNESS_FILES, or the temp folder's bespoke-harness-files).
   if (pathname === '/badge-check.json' || (pathname.startsWith('/test-files/'))) {
     const file = pathname === '/badge-check.json' ? path.join(repo, 'assets/badge-check.json')

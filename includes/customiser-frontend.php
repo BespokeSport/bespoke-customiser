@@ -101,6 +101,12 @@ function bespoke_render_customiser( $atts ) {
         }
     }
 
+    // The team sheet maker is its own page, not the product customiser
+    // (customiser-team-sheet.php).
+    if ( 'team_sheet' === $product_type && function_exists( 'bespoke_render_team_sheet' ) ) {
+        return bespoke_render_team_sheet( $product, $bespoke_restore );
+    }
+
     $bespoke_variations = [];
     if ( $product->is_type( 'variable' ) ) {
         foreach ( $product->get_available_variations() as $bv ) {

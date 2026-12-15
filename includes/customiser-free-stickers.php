@@ -61,12 +61,19 @@ function bespoke_free_stickers_on() {
 	return 'test' === $mode && current_user_can( 'manage_woocommerce' );
 }
 
-/** Does the basket hold anything other than boot stickers? */
+/**
+ * Does the basket hold anything other than boot stickers that gets posted?
+ * A download (the team sheet, 1.5.40) doesn't count: free stickers in the
+ * post with a free download would be a parcel for nothing.
+ */
 function bespoke_free_stickers_cart_qualifies() {
 	if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
 		return false;
 	}
 	foreach ( WC()->cart->get_cart() as $item ) {
+		if ( isset( $item['data'] ) && $item['data'] instanceof WC_Product && ! $item['data']->needs_shipping() ) {
+			continue;
+		}
 		$id = (int) ( $item['product_id'] ?? 0 );
 		if ( $id && 'boot_stickers' !== get_post_meta( $id, '_bespoke_product_type', true ) ) {
 			return true;

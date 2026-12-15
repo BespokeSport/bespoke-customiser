@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>BEspoke Team Sheet</title>
+<!--
+  The team sheet maker (product type team_sheet, plugin 1.5.40).
+
+  Loaded by customiser-team-sheet.php the same way customiser-frontend.php
+  loads customiser.html: the style blocks in this head and everything in
+  the body are printed into the product page. Exactly ONE head and ONE body
+  tag pair in this file, or the page prints its own CSS as text — and never
+  write a tag name in angle brackets in a comment: the loader's pattern
+  would start matching there.
+
+  Everything the customer reads is in the markup below (not built in the
+  script), so TranslatePress translates it with the page. The few words the
+  script writes come from the hidden #ts-strings list for the same reason.
+
+  The A4 is drawn on a canvas at 2480 x 3508 (A4 at 300 dpi). The shirts are
+  Nick's own base shirts from his Photoshop team sheets (white, shaded),
+  coloured the way he did it there: a colour layer multiplied over them.
+-->
+<style>
+#ts-root{--ts-bg:#0d0d0f;--ts-panel:#16161a;--ts-line:#2a2a30;--ts-text:#f4f4f5;--ts-dim:#a1a1aa;--ts-mint:#5dcaa5;--ts-mint-dark:#3fa883;
+  color:var(--ts-text);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.45;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,520px);gap:28px;align-items:start;max-width:1240px;margin:0 auto;padding:8px 0 40px;}
+#ts-root *{box-sizing:border-box;}
+#ts-root [hidden]{display:none !important;}
+#ts-root .ts-preview{position:sticky;top:90px;display:flex;flex-direction:column;align-items:center;gap:10px;}
+#ts-root .ts-canvas-wrap{position:relative;width:100%;max-width:620px;aspect-ratio:2480/3508;background:#fff;border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.55);overflow:hidden;}
+#ts-root .ts-canvas-wrap canvas{display:block;width:100%;height:100%;}
+#ts-root .ts-canvas-wrap .ts-busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.6);color:#111;font-weight:600;}
+#ts-root .ts-preview-note{color:var(--ts-dim);font-size:13px;text-align:center;max-width:560px;}
+#ts-root .ts-controls{display:flex;flex-direction:column;gap:10px;}
+#ts-root details.ts-step{background:var(--ts-panel);border:1px solid var(--ts-line);border-radius:10px;}
+#ts-root details.ts-step>summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;align-items:center;gap:12px;font-family:Anton,Impact,sans-serif;font-size:19px;letter-spacing:.04em;text-transform:uppercase;}
+#ts-root details.ts-step>summary::-webkit-details-marker{display:none;}
+#ts-root details.ts-step>summary .ts-num{flex:0 0 28px;height:28px;border-radius:50%;background:var(--ts-mint);color:#0d0d0f;display:flex;align-items:center;justify-content:center;font-size:15px;}
+#ts-root details.ts-step>summary .ts-sum-note{margin-left:auto;font-family:Inter,system-ui,sans-serif;font-size:12px;letter-spacing:0;text-transform:none;color:var(--ts-dim);}
+#ts-root details.ts-step>summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--ts-dim);border-bottom:2px solid var(--ts-dim);transform:rotate(45deg);margin:0 4px 4px 8px;transition:transform .2s;}
+#ts-root details.ts-step[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px;}
+#ts-root .ts-body{padding:4px 16px 18px;display:flex;flex-direction:column;gap:14px;}
+#ts-root .ts-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+#ts-root label.ts-label,#ts-root .ts-label{display:block;font-size:13px;font-weight:600;color:var(--ts-dim);margin:0 0 6px;}
+#ts-root .ts-help{font-size:12.5px;color:var(--ts-dim);margin:0;}
+#ts-root input[type=text],#ts-root select{width:100%;background:#0d0d0f;color:var(--ts-text);border:1px solid #3a3a42;border-radius:8px;padding:10px 12px;font:inherit;min-height:42px;}
+#ts-root input[type=text]:focus,#ts-root select:focus{outline:2px solid var(--ts-mint);outline-offset:1px;border-color:transparent;}
+#ts-root .ts-btn{appearance:none;border:1px solid #3a3a42;background:#0d0d0f;color:var(--ts-text);border-radius:8px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;min-height:42px;}
+#ts-root .ts-btn:hover{border-color:var(--ts-mint);}
+#ts-root .ts-btn.is-on{background:var(--ts-mint);border-color:var(--ts-mint);color:#0d0d0f;}
+#ts-root .ts-seg{display:flex;flex-wrap:wrap;gap:6px;}
+#ts-root .ts-seg .ts-btn{flex:1 1 auto;}
+#ts-root .ts-upload{display:flex;align-items:center;gap:12px;}
+#ts-root .ts-upload .ts-thumb{width:64px;height:64px;border-radius:8px;background:#0d0d0f url() center/contain no-repeat;border:1px dashed #3a3a42;flex:0 0 64px;}
+#ts-root .ts-upload .ts-thumb.has-img{border-style:solid;background-color:#fff;}
+#ts-root .ts-upload input[type=file]{display:none;}
+#ts-root .ts-check{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;}
+#ts-root .ts-check input{width:20px;height:20px;accent-color:var(--ts-mint);}
+#ts-root .ts-colour{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+#ts-root .ts-colour button{width:28px;height:28px;border-radius:50%;border:2px solid #3a3a42;cursor:pointer;padding:0;}
+#ts-root .ts-colour button.is-on{outline:2px solid var(--ts-mint);outline-offset:2px;}
+#ts-root .ts-colour .ts-custom{position:relative;width:28px;height:28px;border-radius:50%;overflow:hidden;border:2px dashed #6b6b75;}
+#ts-root .ts-colour .ts-custom input{position:absolute;inset:-8px;width:44px;height:44px;border:0;padding:0;cursor:pointer;opacity:0;}
+#ts-root .ts-colour .ts-custom span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#fff;pointer-events:none;}
+#ts-root .ts-colour-grid{display:grid;grid-template-columns:1fr;gap:12px;}
+#ts-root .ts-patterns{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px;}
+#ts-root .ts-patterns button{display:flex;flex-direction:column;align-items:center;gap:4px;background:#0d0d0f;border:1px solid #3a3a42;border-radius:8px;padding:6px 4px;color:var(--ts-text);font:inherit;font-size:11.5px;cursor:pointer;}
+#ts-root .ts-patterns button.is-on{border-color:var(--ts-mint);box-shadow:0 0 0 1px var(--ts-mint) inset;}
+#ts-root .ts-patterns canvas{width:56px;height:69px;}
+#ts-root .ts-players{display:flex;flex-direction:column;gap:8px;}
+#ts-root .ts-player{display:grid;grid-template-columns:34px minmax(0,1fr) 64px;gap:6px;align-items:center;}
+#ts-root .ts-player.with-pos{grid-template-columns:34px minmax(0,1fr) 64px 70px;}
+#ts-root .ts-player .ts-tag{font-size:11px;font-weight:700;color:#0d0d0f;background:var(--ts-mint);border-radius:5px;text-align:center;padding:3px 0;}
+#ts-root .ts-player .ts-tag.gk{background:#f2c200;}
+#ts-root .ts-player input{min-height:38px;padding:8px 10px;}
+#ts-root .ts-buy{background:var(--ts-panel);border:1px solid var(--ts-line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px;}
+#ts-root .ts-add{appearance:none;border:0;border-radius:999px;background:var(--ts-mint);color:#0d0d0f;font-family:Anton,Impact,sans-serif;font-size:20px;letter-spacing:.05em;text-transform:uppercase;padding:14px 22px;cursor:pointer;}
+#ts-root .ts-add:hover{background:#79d9b8;}
+#ts-root .ts-add[disabled]{opacity:.6;cursor:wait;}
+#ts-root .ts-status{font-size:13.5px;color:var(--ts-dim);min-height:1em;}
+#ts-root .ts-status.is-error{color:#ff8a8a;}
+#ts-root .ts-jump{display:none;}
+@media (max-width:900px){
+  #ts-root{grid-template-columns:1fr;gap:16px;}
+  #ts-root .ts-preview{position:static;}
+  #ts-root .ts-canvas-wrap{max-width:440px;}
+  #ts-root .ts-jump{display:flex;position:fixed;right:14px;bottom:84px;z-index:50;background:var(--ts-mint);color:#0d0d0f;border:0;border-radius:999px;padding:10px 16px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.45);}
+}
+</style>
+</head>
+<body>
+<div id="ts-root" class="ts-root">
+
+  <div class="ts-preview" id="ts-preview">
+    <div class="ts-canvas-wrap">
+      <canvas id="ts-canvas" width="620" height="877" aria-label="Preview of your team sheet"></canvas>
+      <div class="ts-busy" id="ts-busy" hidden>Loading…</div>
+    </div>
+    <p class="ts-preview-note">A4 portrait. You get it as a print-quality JPG to download as soon as your order is complete.</p>
+  </div>
+
+  <div class="ts-controls">
+
+    <details class="ts-step" open>
+      <summary><span class="ts-num">1</span>Club badge</summary>
+      <div class="ts-body">
+        <div class="ts-upload">
+          <div class="ts-thumb" id="ts-badge-thumb"></div>
+          <div>
+            <button type="button" class="ts-btn" data-upload="badge">Upload your badge</button>
+            <p class="ts-help">PNG, JPG or SVG, up to 5 MB. A see-through background looks best.</p>
+          </div>
+          <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" data-file="badge">
+        </div>
+        <div>
+          <span class="ts-label">Badge at the top</span>
+          <div class="ts-seg" data-seg="badgeTop">
+            <button type="button" class="ts-btn" data-v="centre">In the middle</button>
+            <button type="button" class="ts-btn" data-v="sides">One each side</button>
+            <button type="button" class="ts-btn" data-v="none">None</button>
+          </div>
+        </div>
+        <label class="ts-check"><input type="checkbox" data-k="badgeBg"> Large faded badge in the background</label>
+      </div>
+    </details>
+
+    <details class="ts-step">
+      <summary><span class="ts-num">2</span>Title and border</summary>
+      <div class="ts-body">
+        <div>
+          <label class="ts-label" for="ts-t1">Title (up to three lines)</label>
+          <div class="ts-colour-grid">
+            <input type="text" id="ts-t1" maxlength="60" data-k="title.0" placeholder="e.g. Club name">
+            <input type="text" maxlength="60" data-k="title.1" placeholder="e.g. Under 12s" aria-label="Title line 2">
+            <input type="text" maxlength="60" data-k="title.2" placeholder="e.g. 2026/27 Season" aria-label="Title line 3">
+          </div>
+        </div>
+        <div>
+          <label class="ts-label" for="ts-title-font">Title font</label>
+          <select id="ts-title-font" data-k="titleFont" data-fonts></select>
+        </div>
+        <div><span class="ts-label">Title colour</span><div class="ts-colour" data-colour="titleColour"></div></div>
+        <div><span class="ts-label">Border colour</span><div class="ts-colour" data-colour="border"></div></div>
+      </div>
+    </details>
+
+    <details class="ts-step">
+      <summary><span class="ts-num">3</span>Coaches<span class="ts-sum-note" data-note="coaches"></span></summary>
+      <div class="ts-body">
+        <div>
+          <label class="ts-label" for="ts-coach-n">How many coaches?</label>
+          <select id="ts-coach-n" data-k="coaches.n" data-int>
+            <option value="0">None</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+          </select>
+        </div>
+        <div class="ts-players" id="ts-coach-list"></div>
+        <p class="ts-help">Initials or a short name go on the chest, with your club badge on the other side.</p>
+        <div><span class="ts-label">Shirt colour</span><div class="ts-colour" data-colour="coaches.shirt"></div></div>
+        <div><span class="ts-label">Sleeve colour</span><div class="ts-colour" data-colour="coaches.sleeve"></div></div>
+        <div><span class="ts-label">Collar colour</span><div class="ts-colour" data-colour="coaches.collar"></div></div>
+        <div><span class="ts-label">Initials colour</span><div class="ts-colour" data-colour="coaches.text"></div></div>
+      </div>
+    </details>
+
+    <details class="ts-step">
+      <summary><span class="ts-num">4</span>Outfield kit</summary>
+      <div class="ts-body" data-kit="out">
+        <div><span class="ts-label">Shirt colour</span><div class="ts-colour" data-colour="kits.out.shirt"></div></div>
+        <div><span class="ts-label">Pattern</span><div class="ts-patterns" data-patterns="out"></div></div>
+        <div data-needs-pattern="out"><span class="ts-label">Pattern colour</span><div class="ts-colour" data-colour="kits.out.pc"></div></div>
+        <label class="ts-check" data-needs-pattern="out"><input type="checkbox" data-k="kits.out.patSleeves"> Pattern on the sleeves too</label>
+        <div data-sleeve="out"><span class="ts-label">Sleeve colour</span><div class="ts-colour" data-colour="kits.out.sleeve"></div></div>
+        <div><span class="ts-label">Cuff colour</span><div class="ts-colour" data-colour="kits.out.cuff"></div></div>
+        <div><span class="ts-label">Collar colour</span><div class="ts-colour" data-colour="kits.out.collar"></div></div>
+        <div><span class="ts-label">Name and number colour</span><div class="ts-colour" data-colour="kits.out.text"></div></div>
+        <div><span class="ts-label">Name and number outline</span><div class="ts-colour" data-colour="kits.out.outline"></div></div>
+      </div>
+    </details>
+
+    <details class="ts-step">
+      <summary><span class="ts-num">5</span>Goalkeeper kit</summary>
+      <div class="ts-body" data-kit="gk">
+        <div><span class="ts-label">Shirt colour</span><div class="ts-colour" data-colour="kits.gk.shirt"></div></div>
+        <div><span class="ts-label">Pattern</span><div class="ts-patterns" data-patterns="gk"></div></div>
+        <div data-needs-pattern="gk"><span class="ts-label">Pattern colour</span><div class="ts-colour" data-colour="kits.gk.pc"></div></div>
+        <label class="ts-check" data-needs-pattern="gk"><input type="checkbox" data-k="kits.gk.patSleeves"> Pattern on the sleeves too</label>
+        <div data-sleeve="gk"><span class="ts-label">Sleeve colour</span><div class="ts-colour" data-colour="kits.gk.sleeve"></div></div>
+        <div><span class="ts-label">Cuff colour</span><div class="ts-colour" data-colour="kits.gk.cuff"></div></div>
+        <div><span class="ts-label">Collar colour</span><div class="ts-colour" data-colour="kits.gk.collar"></div></div>
+        <div><span class="ts-label">Name and number colour</span><div class="ts-colour" data-colour="kits.gk.text"></div></div>
+        <div><span class="ts-label">Name and number outline</span><div class="ts-colour" data-colour="kits.gk.outline"></div></div>
+      </div>
+    </details>
+
+    <details class="ts-step">
+      <summary><span class="ts-num">6</span>Sponsor<span class="ts-sum-note">Optional</span></summary>
+      <div class="ts-body">
+        <div class="ts-upload">
+          <div class="ts-thumb" id="ts-sponsor-thumb"></div>
+          <div>
+            <button type="button" class="ts-btn" data-upload="sponsor">Upload a sponsor logo</button>
+            <button type="button" class="ts-btn" data-clear="sponsor" hidden>Remove</button>
+            <p class="ts-help">Goes on the back of each shirt, under the number.</p>
+          </div>
+          <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" data-file="sponsor">
+        </div>
+        <label class="ts-check"><input type="checkbox" data-k="sponsorGk"> On the goalkeeper shirts too</label>
+      </div>
+    </details>
+
+    <details class="ts-step">
+      <summary><span class="ts-num">7</span>Players<span class="ts-sum-note" data-note="players"></span></summary>
+      <div class="ts-body">
+        <div class="ts-row">
+          <div style="flex:1 1 120px;">
+            <label class="ts-label" for="ts-gk-n">Goalkeepers</label>
+            <select id="ts-gk-n" data-k="keepers" data-int>
+              <option value="0">None</option><option value="1">1</option><option value="2">2</option><option value="3">3</option>
+            </select>
+          </div>
+          <div style="flex:1 1 120px;">
+            <label class="ts-label" for="ts-out-n">Outfield players</label>
+            <select id="ts-out-n" data-k="outfield" data-int data-range="1-30"></select>
+          </div>
+        </div>
+        <div>
+          <label class="ts-label" for="ts-name-font">Font for names and numbers</label>
+          <select id="ts-name-font" data-k="font" data-fonts></select>
+        </div>
+        <label class="ts-check"><input type="checkbox" data-k="positions"> Show positions under the shirts (GK, CB, ST…)</label>
+        <div class="ts-players" id="ts-player-list"></div>
+        <p class="ts-help">Leave a number empty for a shirt with just the name.</p>
+      </div>
+    </details>
+
+    <div class="ts-buy">
+      <button type="button" class="ts-add" id="ts-add">Add to basket</button>
+      <div class="ts-status" id="ts-status" role="status" aria-live="polite"></div>
+      <p class="ts-help">This is a digital download, nothing is posted. Your A4 JPG is ready to download from your order as soon as it's complete.</p>
+    </div>
+  </div>
+
+  <button type="button" class="ts-jump" id="ts-jump">Preview</button>
+
+  <div id="ts-strings" hidden>
+    <span data-s="name">Name</span>
+    <span data-s="number">No.</span>
+    <span data-s="position">Pos.</span>
+    <span data-s="coach">Coach</span>
+    <span data-s="initials">Initials or name</span>
+    <span data-s="gk">GK</span>
+    <span data-s="custom">Choose any colour</span>
+    <span data-s="players">players</span>
+    <span data-s="coachNote">coach</span>
+    <span data-s="coachesNote">coaches</span>
+    <span data-s="working">Making your print file…</span>
+    <span data-s="uploading">Saving your team sheet…</span>
+    <span data-s="adding">Adding to your basket…</span>
+    <span data-s="uploadingBadge">Uploading…</span>
+    <span data-s="failed">Sorry, that didn't work. Please try again, or contact us if it keeps happening.</span>
+    <span data-s="badImage">That picture couldn't be read. Please try a PNG or JPG.</span>
+    <span data-s="none">None</span>
+    <span data-s="preview">PREVIEW</span>
+    <span data-s="pat-plain">Plain</span>
+    <span data-s="pat-centre">Centre stripe</span>
+    <span data-s="pat-stripes">Stripes</span>
+    <span data-s="pat-pinstripes">Pinstripes</span>
+    <span data-s="pat-hoops">Hoops</span>
+    <span data-s="pat-band">Chest band</span>
+    <span data-s="pat-sash">Sash</span>
+    <span data-s="pat-halves">Halves</span>
+    <span data-s="pat-quarters">Quarters</span>
+    <span data-s="pat-sides">Side panels</span>
+    <span data-s="pat-chevron">Chevron</span>
+    <span data-s="pat-bars">Hem bars</span>
+    <span data-s="pat-fade">Fade</span>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var CFG = window.BespokeTeamSheet || {};
+  var root = document.getElementById('ts-root');
+  if (!root || root.getAttribute('data-ready')) return;
+  root.setAttribute('data-ready', '1');
+
+  /* ── Words the script writes (translated with the page) ─────────────── */
+  var STR = {};
+  Array.prototype.forEach.call(document.querySelectorAll('#ts-strings [data-s]'), function (el) {
+    STR[el.getAttribute('data-s')] = el.textContent.trim();
+  });
+  function t(k) { return STR[k] || k; }
+
+  /* ── The page and the shirts ─────────────────────────────────────────── */
+  var PAGE_W = 2480, PAGE_H = 3508;          // A4 at 300 dpi
+  var ASSETS = (CFG.assets || '/') + 'team-sheet/';
+
+  // Base shirts: Nick's white shaded shirts from his Photoshop team sheets.
+  // Every shape below is measured on these two pictures, in their pixels.
+  var SHIRTS = {
+    back:  { src: ASSETS + 'shirt-back.webp',  w: 642, h: 790, img: null },
+    front: { src: ASSETS + 'shirt-front.webp', w: 767, h: 941, img: null }
+  };
+
+  // Left-hand shapes; the right-hand ones are their mirror images.
+  var SHAPES = {
+    back: {
+      // Raglan sleeve: from the collar down the thin seam to the armpit.
+      sleeve: [[241,30],[210,42],[175,57],[140,73],[118,86],[104,100],[95,115],[90,128],[95,150],[106,200],[117,250],[128,300],[131,312],[131,372],[-12,372],[-12,-12],[241,-12]],
+      cuff:   [[-12,302],[10,309],[45,321],[100,328],[126,326],[131,326],[131,372],[-12,372]],
+      collar: [[193,-12],[193,16],[200,22],[220,26],[241,30],[275,35],[321,37],[367,35],[401,30],[422,26],[442,22],[449,16],[449,-12]],
+      mirror: true
+    },
+    front: {
+      sleeve: [[257,52],[230,63],[200,78],[170,92],[150,103],[128,118],[115,135],[107,155],[115,190],[125,230],[135,270],[145,310],[155,355],[158,365],[158,432],[-12,432],[-12,-12],[257,-12]],
+      cuff:   [[-12,360],[12,366],[60,383],[100,388],[152,386],[158,386],[158,432],[-12,432]],
+      collar: [[255,6],[512,6],[528,28],[505,58],[450,93],[383,128],[318,93],[262,58],[240,30]],
+      // The inside of the neck, with the label: left uncoloured, as Nick's are.
+      neck:   [[282,14],[485,14],[476,40],[450,90],[383,114],[318,90],[292,40]],
+      mirror: true
+    }
+  };
+
+  // Where things sit on the shirts (shirt pixels), from Nick's PSD layers.
+  var SPOT = {
+    back:  { cx: 321, nameBase: 156, nameCap: 58, nameMaxW: 420, numTop: 206, numCap: 222, numMaxW: 430, sponsor: { cx: 321, cy: 520, w: 270, h: 120 } },
+    front: { initials: { cx: 272, cy: 253, cap: 70, maxW: 190 }, badge: { cx: 509, cy: 253, size: 112 } }
+  };
+
+  var PATTERNS = ['plain', 'centre', 'stripes', 'pinstripes', 'hoops', 'band', 'sash', 'halves', 'quarters', 'sides', 'chevron', 'bars', 'fade'];
+
+  var SWATCHES = ['#FFFFFF', '#111111', '#3A3A3A', '#9CA3AF', '#C8102E', '#7A1E2B', '#F26A21', '#F2C200', '#1B7F3B', '#7ED957',
+                  '#0B2D6B', '#1F4FD1', '#6CACE4', '#5DCAA5', '#6B2C91', '#FF4FB8'];
+
+  /* ── Fonts ───────────────────────────────────────────────────────────── */
+  // The site's own customiser fonts (Customiser Fonts in WordPress), plus two
+  // that always work: Anton, which ships with the plugin, and a plain serif.
+  var FONTS = (CFG.fonts || []).map(function (f) { return { id: f.id, label: f.label, url: f.url, family: f.id }; });
+  FONTS.push({ id: 'ts-anton', label: 'Anton', url: (CFG.assets || '/') + 'fonts/anton-latin.woff2', family: 'ts-anton' });
+  FONTS.push({ id: 'ts-serif', label: 'Classic serif', url: '', family: 'ts-serif', css: 'Georgia, "Times New Roman", serif' });
+  var fontLoads = {};
+  function fontById(id) {
+    for (var i = 0; i < FONTS.length; i++) if (FONTS[i].id === id) return FONTS[i];
+    return FONTS[0];
+  }
+  function pickDefault(re, fallback) {
+    for (var i = 0; i < FONTS.length; i++) if (re.test(FONTS[i].label)) return FONTS[i].id;
+    return fallback;
+  }
+  function loadFont(id) {
+    var f = fontById(id);
+    if (!f.url || !window.FontFace) return Promise.resolve();
+    if (!fontLoads[f.id]) {
+      var face = new FontFace(f.family, 'url("' + f.url + '")');
+      fontLoads[f.id] = face.load().then(function (ff) { document.fonts.add(ff); }).catch(function () {});
+    }
+    return fontLoads[f.id];
+  }
+  function cssFont(id, px) {
+    var f = fontById(id);
+    return Math.max(1, px).toFixed(1) + 'px ' + (f.css ? f.css : '"' + f.family + '", "Arial Black", Impact, sans-serif');
+  }
+
+  /* ── State ───────────────────────────────────────────────────────────── */
+  function blankPeople(n, startNum) {
+    var a = [];
+    for (var i = 0; i < n; i++) a.push({ name: '', num: startNum == null ? '' : String(startNum + i), pos: '' });
+    return a;
+  }
+  var S = {
+    v: 1,
+    badge: '', sponsor: '',
+    badgeTop: 'centre', badgeBg: true,
+    title: ['YOUR CLUB FC', 'UNDER 12s', '2026/27 SEASON'],
+    titleFont: pickDefault(/antiqua|palatino|garamond|trajan|cinzel|roman|serif|times|georgia/i, 'ts-serif'),
+    titleColour: '#111111',
+    border: '#C8102E',
+    // Nick's sheets use "Athletic" for names and numbers; Anton if the site
+    // has nothing like it.
+    font: pickDefault(/athletic|college|collegiate|varsity|jersey|block|sport/i, 'ts-anton'),
+    coaches: { n: 2, list: ['AB', 'CD', '', ''], shirt: '#1E1E1E', sleeve: '#1E1E1E', collar: '#1E1E1E', text: '#FFFFFF' },
+    kits: {
+      out: { shirt: '#C8102E', pattern: 'plain', pc: '#FFFFFF', patSleeves: false, sleeve: '#C8102E', cuff: '#C8102E', collar: '#C8102E', text: '#FFFFFF', outline: '#111111' },
+      gk:  { shirt: '#F2C200', pattern: 'plain', pc: '#111111', patSleeves: false, sleeve: '#F2C200', cuff: '#F2C200', collar: '#F2C200', text: '#FFFFFF', outline: '#111111' }
+    },
+    sponsorGk: true,
+    keepers: 1, outfield: 14,
+    gk: blankPeople(3, 1), out: blankPeople(30, 2),
+    positions: false
+  };
+  S.gk[1].num = '13'; S.gk[2].num = '21';
+  // Images in memory, keyed by what S holds.
+  var IMG = { badge: null, sponsor: null };
+  var replaceKey = '';
+
+  function getPath(o, path) {
+    var p = path.split('.');
+    for (var i = 0; i < p.length; i++) { if (o == null) return undefined; o = o[p[i]]; }
+    return o;
+  }
+  function setPath(o, path, v) {
+    var p = path.split('.');
+    for (var i = 0; i < p.length - 1; i++) o = o[p[i]];
+    o[p[p.length - 1]] = v;
+  }
+  function merge(into, from) {
+    if (!from || typeof from !== 'object') return;
+    Object.keys(into).forEach(function (k) {
+      if (!(k in from)) return;
+      var a = into[k], b = from[k];
+      if (Array.isArray(a) && Array.isArray(b)) {
+        for (var i = 0; i < a.length && i < b.length; i++) {
+          if (a[i] && typeof a[i] === 'object') merge(a[i], b[i]); else if (typeof b[i] === typeof a[i]) a[i] = b[i];
+        }
+      } else if (a && typeof a === 'object') merge(a, b);
+      else if (typeof b === typeof a) into[k] = b;
+    });
+  }
+  function clampInt(v, lo, hi) { v = parseInt(v, 10); if (isNaN(v)) v = lo; return Math.max(lo, Math.min(hi, v)); }
+
+  /* ── Small helpers ───────────────────────────────────────────────────── */
+  function mk(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+  function loadImg(src) {
+    return new Promise(function (res, rej) {
+      var im = new Image();
+      im.decoding = 'async';
+      im.onload = function () { res(im); };
+      im.onerror = function () { rej(new Error('img')); };
+      im.src = src;
+    });
+  }
+  function poly(g, pts, mirrorW) {
+    g.beginPath();
+    pts.forEach(function (p, i) { var x = mirrorW ? mirrorW - p[0] : p[0]; if (i) g.lineTo(x, p[1]); else g.moveTo(x, p[1]); });
+    g.closePath();
+  }
+  function fillShape(g, view, key, colour) {
+    var sh = SHAPES[view], pts = sh[key];
+    if (!pts) return;
+    g.fillStyle = colour;
+    poly(g, pts, 0); g.fill();
+    if (sh.mirror && key !== 'collar' && key !== 'neck') { poly(g, pts, SHIRTS[view].w); g.fill(); }
+  }
+  function lum(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return 1;
+    var n = parseInt(m[1], 16), r = n >> 16 & 255, gg = n >> 8 & 255, b = n & 255;
+    return (0.299 * r + 0.587 * gg + 0.114 * b) / 255;
+  }
+
+  /* ── Patterns: drawn in the back shirt's pixels, over the body ───────── */
+  function drawPattern(g, name, colour) {
+    var W = 642, H = 790, cx = 321, i;
+    g.fillStyle = colour;
+    switch (name) {
+      case 'centre': g.fillRect(cx - 62, -10, 124, H + 20); break;
+      case 'stripes': for (i = -5; i <= 5; i++) g.fillRect(cx - 30 + i * 120, -10, 60, H + 20); break;
+      case 'pinstripes': for (i = -9; i <= 9; i++) g.fillRect(cx - 6 + i * 44, -10, 12, H + 20); break;
+      case 'hoops': for (i = 0; i < 7; i++) g.fillRect(-10, 40 + i * 128, W + 20, 64); break;
+      case 'band': g.fillRect(-10, 200, W + 20, 120); break;
+      case 'sash': poly(g, [[40, 0], [200, 0], [640, 800], [480, 800]]); g.fill(); break;
+      case 'halves': g.fillRect(-10, -10, cx + 10, H + 20); break;
+      case 'quarters': g.fillRect(-10, -10, cx + 10, 420); g.fillRect(cx, 410, W, H); break;
+      case 'sides': g.fillRect(118, 250, 70, H); g.fillRect(W - 188, 250, 70, H); break;
+      case 'chevron': poly(g, [[60, 110], [cx, 330], [W - 60, 110], [W - 60, 210], [cx, 430], [60, 210]]); g.fill(); break;
+      case 'bars': for (i = 0; i < 7; i++) g.fillRect(-10, 590 + i * 28, W + 20, 6 + i * 2.6); break;
+      case 'fade':
+        var gr = g.createLinearGradient(0, 120, 0, H);
+        gr.addColorStop(0, hexA(colour, 0)); gr.addColorStop(1, hexA(colour, 1));
+        g.fillStyle = gr; g.fillRect(-10, -10, W + 20, H + 20); break;
+    }
+  }
+  function hexA(hex, a) {
+    var n = parseInt(String(hex).replace('#', ''), 16) || 0;
+    return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  /* ── A coloured shirt, the way Nick's PSDs do it ─────────────────────── */
+  // Colour layer (body, pattern, sleeves, cuffs, collar) cut to the shirt,
+  // multiplied over the white shaded base at 90%.
+  var shirtCache = {};
+  var shirtCacheN = 0;
+  function colouredShirt(view, c, scale) {
+    var base = SHIRTS[view];
+    if (!base.img) return null;
+    scale = scale || 1;
+    var key = view + '|' + scale + '|' + JSON.stringify(c);
+    if (shirtCache[key]) return shirtCache[key];
+    if (shirtCacheN > 60) { shirtCache = {}; shirtCacheN = 0; }
+    var w = base.w * scale, h = base.h * scale;
+    var L = mk(w, h), lg = L.getContext('2d');
+    lg.scale(scale, scale);
+    lg.fillStyle = c.shirt; lg.fillRect(0, 0, base.w, base.h);
+    if (c.pattern && c.pattern !== 'plain') drawPattern(lg, c.pattern, c.pc);
+    if (!c.patSleeves || !c.pattern || c.pattern === 'plain') fillShape(lg, view, 'sleeve', c.sleeve);
+    fillShape(lg, view, 'cuff', c.cuff);
+    fillShape(lg, view, 'collar', c.collar);
+    if (view === 'front') fillShape(lg, view, 'neck', '#F4F4F4');
+    lg.setTransform(1, 0, 0, 1, 0, 0);
+    lg.globalCompositeOperation = 'destination-in';
+    lg.drawImage(base.img, 0, 0, w, h);
+
+    var out = mk(w, h), og = out.getContext('2d');
+    og.drawImage(base.img, 0, 0, w, h);
+    og.globalCompositeOperation = 'multiply';
+    og.globalAlpha = 0.9;
+    og.drawImage(L, 0, 0);
+    og.globalAlpha = 1;
+    og.globalCompositeOperation = 'destination-in';
+    og.drawImage(base.img, 0, 0, w, h);
+    shirtCache[key] = out; shirtCacheN++;
+    return out;
+  }
+
+  /* ── Text ────────────────────────────────────────────────────────────── */
+  var capCache = {};
+  // Cap height of a font as a share of its size, measured once.
+  function capRatio(fontId) {
+    if (capCache[fontId]) return capCache[fontId];
+    var g = mk(10, 10).getContext('2d');
+    g.font = cssFont(fontId, 100);
+    var m = g.measureText('HE8');
+    var r = (m.actualBoundingBoxAscent || 72) / 100;
+    if (!(r > 0.3 && r < 1.2)) r = 0.72;
+    if (fontLoads[fontId] || !fontById(fontId).url) capCache[fontId] = r;
+    return r;
+  }
+  // Varsity-style text: outline first, fill over it, so letters never overlap
+  // their neighbours' outlines.
+  function outlined(g, text, x, y, fill, stroke, sw) {
+    if (stroke && sw > 0) {
+      g.lineJoin = 'round'; g.miterLimit = 2;
+      g.strokeStyle = stroke; g.lineWidth = sw * 2;
+      g.strokeText(text, x, y);
+    }
+    g.fillStyle = fill; g.fillText(text, x, y);
+  }
+  // A name on a gentle arch, like the shirts in Nick's sheets.
+  function archText(g, text, cx, baseY, px, fontId, maxW, fill, stroke, sw) {
+    g.font = cssFont(fontId, px);
+    var track = px * 0.04;
+    var ws = [], total = 0, i;
+    for (i = 0; i < text.length; i++) { ws.push(g.measureText(text[i]).width + track); total += ws[i]; }
+    total -= track;
+    if (total > maxW) {
+      // Long names shrink to fit rather than run off the shirt.
+      var k = maxW / total;
+      px *= k; sw *= k; track *= k; total = maxW;
+      ws = ws.map(function (x) { return x * k; });
+      g.font = cssFont(fontId, px);
+    }
+    var R = maxW * 1.9;   // the same curve on every shirt, whatever the name
+    var a0 = -total / 2 / R;
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    var pass = function (doStroke) {
+      var a = a0;
+      for (var j = 0; j < text.length; j++) {
+        var mid = a + (ws[j] - track) / 2 / R;
+        g.save();
+        g.translate(cx + R * Math.sin(mid), baseY + R - R * Math.cos(mid));
+        g.rotate(mid);
+        if (doStroke) { g.lineJoin = 'round'; g.strokeStyle = stroke; g.lineWidth = sw * 2; g.strokeText(text[j], 0, 0); }
+        else { g.fillStyle = fill; g.fillText(text[j], 0, 0); }
+        g.restore();
+        a += ws[j] / R;
+      }
+    };
+    if (stroke && sw > 0) pass(true);
+    pass(false);
+  }
+  function fitText(g, text, fontId, px, maxW) {
+    g.font = cssFont(fontId, px);
+    var w = g.measureText(text).width;
+    if (w > maxW) { px *= maxW / w; g.font = cssFont(fontId, px); }
+    return px;
+  }
+
+  /* ── One player's shirt, at x,y with width w (page pixels) ───────────── */
+  function drawPlayer(g, p, isGk, x, y, w) {
+    var kit = isGk ? S.kits.gk : S.kits.out;
+    var shirt = colouredShirt('back', kit, 1);
+    var B = SHIRTS.back, k = w / B.w, sp = SPOT.back;
+    if (shirt) g.drawImage(shirt, x, y, w, B.h * k);
+    var font = S.font, cr = capRatio(font);
+    var name = (p.name || '').trim().toUpperCase();
+    var num = (p.num || '').trim();
+    var outline = kit.outline, fill = kit.text;
+    if (name) {
+      var npx = sp.nameCap * k / cr;
+      archText(g, name, x + sp.cx * k, y + sp.nameBase * k, npx, font, sp.nameMaxW * k, fill, outline, npx * 0.075);
+    }
+    if (num) {
+      var px = sp.numCap * k / cr;
+      g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      px = fitText(g, num, font, px, sp.numMaxW * k);
+      outlined(g, num, x + sp.cx * k, y + (sp.numTop + sp.numCap) * k, fill, outline, px * 0.05);
+    }
+    if (IMG.sponsor && (!isGk || S.sponsorGk)) {
+      var s = sp.sponsor, im = IMG.sponsor;
+      var r = Math.min(s.w / im.naturalWidth, s.h / im.naturalHeight) * k;
+      var sw = im.naturalWidth * r, sh = im.naturalHeight * r;
+      var sy = num ? s.cy : s.cy - 160;
+      g.drawImage(im, x + s.cx * k - sw / 2, y + sy * k - sh / 2, sw, sh);
+    }
+    if (S.positions && (p.pos || '').trim()) {
+      var pos = p.pos.trim().toUpperCase();
+      var ppx = w * 0.11 / cr;
+      g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      ppx = fitText(g, pos, font, ppx, w * 0.9);
+      var py = y + B.h * k + ppx * cr + w * 0.05;
+      g.fillStyle = S.titleColour || '#111111';
+      g.fillText(pos, x + w / 2, py);
+    }
+  }
+
+  /* ── A coach's shirt (front), at x,y width w ─────────────────────────── */
+  function drawCoach(g, label, x, y, w) {
+    var F = SHIRTS.front, k = w / F.w, c = S.coaches;
+    var shirt = colouredShirt('front', { shirt: c.shirt, sleeve: c.sleeve, cuff: c.sleeve, collar: c.collar, pattern: 'plain' }, 1);
+    if (shirt) g.drawImage(shirt, x, y, w, F.h * k);
+    var sp = SPOT.front;
+    label = (label || '').trim().toUpperCase();
+    if (label) {
+      var cr = capRatio(S.font), px = sp.initials.cap * k / cr;
+      g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      px = fitText(g, label, S.font, px, sp.initials.maxW * k);
+      outlined(g, label, x + sp.initials.cx * k, y + sp.initials.cy * k + px * cr / 2, c.text, null, 0);
+    }
+    if (IMG.badge) {
+      var b = sp.badge, im = IMG.badge;
+      var r = Math.min(b.size / im.naturalWidth, b.size / im.naturalHeight) * k;
+      g.drawImage(im, x + b.cx * k - im.naturalWidth * r / 2, y + b.cy * k - im.naturalHeight * r / 2, im.naturalWidth * r, im.naturalHeight * r);
+    }
+  }
+
+  function drawBadge(g, cx, cy, size) {
+    var im = IMG.badge; if (!im) return;
+    var r = Math.min(size / im.naturalWidth, size / im.naturalHeight);
+    g.drawImage(im, cx - im.naturalWidth * r / 2, cy - im.naturalHeight * r / 2, im.naturalWidth * r, im.naturalHeight * r);
+  }
+  function badgeH(size) { var im = IMG.badge; if (!im) return size; return size * Math.min(1, im.naturalHeight / im.naturalWidth); }
+
+  /* ── Layout: where everything goes on the A4 ─────────────────────────── */
+  var BORDER = 72, MARGIN = 150;
+  function titleLines() { return S.title.map(function (s) { return (s || '').trim(); }).filter(Boolean); }
+
+  function drawTitle(g, lines, cx, top, maxW, maxPx) {
+    if (!lines.length) return 0;
+    var px = maxPx || 132;
+    g.font = cssFont(S.titleFont, px);
+    var widest = 0;
+    lines.forEach(function (l) { widest = Math.max(widest, g.measureText(l).width); });
+    if (widest > maxW) px *= maxW / widest;
+    g.font = cssFont(S.titleFont, px);
+    var cr = capRatio(S.titleFont), lh = px * 1.05;
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = S.titleColour;
+    lines.forEach(function (l, i) { g.fillText(l, cx, top + px * cr + i * lh); });
+    return px * cr + (lines.length - 1) * lh + px * 0.25;
+  }
+  function titleHeight(g, lines, maxW, maxPx) {
+    if (!lines.length) return 0;
+    var px = maxPx || 132;
+    g.font = cssFont(S.titleFont, px);
+    var widest = 0;
+    lines.forEach(function (l) { widest = Math.max(widest, g.measureText(l).width); });
+    if (widest > maxW) px *= maxW / widest;
+    return px * capRatio(S.titleFont) + (lines.length - 1) * px * 1.05 + px * 0.25;
+  }
+
+  // Shirts in rows: try every column count and keep the one that gives the
+  // biggest shirts, then share the shirts out so the rows look balanced
+  // (14 = 4,5,5 · 16 = 5,6,5 · 26 = 6,7,6,7, as in Nick's sheets).
+  function gridPlan(n, areaW, areaH, labels) {
+    var aspect = SHIRTS.back.h / SHIRTS.back.w, lab = labels ? 0.24 : 0, gx = 0.05, gyMin = 0.12;
+    var best = null;
+    for (var c = 1; c <= 8; c++) {
+      var r = Math.ceil(n / c);
+      var wW = areaW / (c + (c - 1) * gx);
+      var wH = areaH / (r * (aspect + lab) + (r - 1) * gyMin);
+      var w = Math.min(wW, wH, PAGE_W * 0.24);
+      if (!best || w > best.w + 0.5) best = { c: c, r: r, w: w };
+    }
+    var rows = [], base = Math.floor(n / best.r), extra = n % best.r, i;
+    for (i = 0; i < best.r; i++) rows.push(base);
+    var order = [];
+    for (i = 1; i < best.r; i += 2) order.push(i);
+    for (i = 2; i < best.r; i += 2) order.push(i);
+    order.push(0);
+    for (i = 0; i < extra; i++) rows[order[i % order.length]]++;
+    best.rows = rows.filter(function (x) { return x > 0; });
+    best.h = best.w * (aspect + lab);
+    return best;
+  }
+
+  function render(g, opts) {
+    opts = opts || {};
+    var W = PAGE_W, H = PAGE_H;
+    g.save();
+    // Border and paper
+    g.fillStyle = S.border; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#FFFFFF'; g.fillRect(BORDER, BORDER, W - 2 * BORDER, H - 2 * BORDER);
+    g.save();
+    g.beginPath(); g.rect(BORDER, BORDER, W - 2 * BORDER, H - 2 * BORDER); g.clip();
+    if (IMG.badge && S.badgeBg) {
+      g.globalAlpha = 0.17;
+      drawBadge(g, W / 2, H * 0.47, W * 1.02);
+      g.globalAlpha = 1;
+    }
+
+    var left = MARGIN, right = W - MARGIN, cw = right - left, cx = W / 2;
+    var y = BORDER + 90;
+    var lines = titleLines();
+    var nC = clampInt(S.coaches.n, 0, 4);
+    var coachW = 520, coachAspect = SHIRTS.front.h / SHIRTS.front.w;
+    var mode = IMG.badge ? S.badgeTop : 'none';
+    var titleDone = false;
+
+    function coachRow(top, n, maxW) {
+      var w = Math.min(maxW || 500, (cw - (n - 1) * 70) / n);
+      var total = n * w + (n - 1) * 70, x = cx - total / 2;
+      for (var i = 0; i < n; i++) drawCoach(g, S.coaches.list[i], x + i * (w + 70), top, w);
+      return w * coachAspect;
+    }
+
+    if (mode === 'centre') {
+      if (nC === 2) {
+        var bs = 640;
+        var hh = Math.max(coachW * coachAspect, badgeH(bs));
+        drawBadge(g, cx, y + hh / 2, bs);
+        drawCoach(g, S.coaches.list[0], cx - bs / 2 - 70 - coachW, y + (hh - coachW * coachAspect) / 2, coachW);
+        drawCoach(g, S.coaches.list[1], cx + bs / 2 + 70, y + (hh - coachW * coachAspect) / 2, coachW);
+        y += hh + 60;
+      } else {
+        var bs2 = nC ? 470 : 640;
+        drawBadge(g, cx, y + badgeH(bs2) / 2, bs2);
+        y += badgeH(bs2) + 50;
+        if (nC) y += coachRow(y, nC, 460) + 60;
+      }
+    } else if (mode === 'sides') {
+      var bsz = 500, bh = badgeH(bsz);
+      var midW = cw - 2 * bsz - 100;
+      drawBadge(g, left + bsz / 2, y + bh / 2, bsz);
+      drawBadge(g, right - bsz / 2, y + bh / 2, bsz);
+      if (nC === 1) {
+        var w1 = Math.min(midW, 540);
+        var h1 = w1 * coachAspect;
+        drawCoach(g, S.coaches.list[0], cx - w1 / 2, y, w1);
+        y += Math.max(h1, bh) + 60;
+      } else {
+        var th = titleHeight(g, lines, midW, 120);
+        drawTitle(g, lines, cx, y + Math.max(0, (bh - th) / 2), midW, 120);
+        titleDone = true;
+        y += Math.max(bh, th) + 60;
+        if (nC) y += coachRow(y, nC, 460) + 60;
+      }
+    } else if (nC) {
+      y += coachRow(y, nC, 460) + 60;
+    }
+    if (!titleDone && lines.length) {
+      y += drawTitle(g, lines, cx, y, cw, 132) + 50;
+    }
+
+    // Players
+    var gkN = clampInt(S.keepers, 0, 3), outN = clampInt(S.outfield, 1, 30);
+    var people = [];
+    for (var i = 0; i < gkN; i++) people.push({ p: S.gk[i], gk: true });
+    for (i = 0; i < outN; i++) people.push({ p: S.out[i], gk: false });
+    var labels = S.positions && people.some(function (o) { return (o.p.pos || '').trim(); });
+    var bottom = H - BORDER - 90;
+    var areaH = bottom - y;
+    if (people.length && areaH > 200) {
+      var plan = gridPlan(people.length, cw, areaH, labels);
+      var w = plan.w, gx = w * 0.05;
+      var gy = plan.rows.length > 1 ? Math.min(w * 0.5, (areaH - plan.rows.length * plan.h) / (plan.rows.length - 1)) : 0;
+      var used = plan.rows.length * plan.h + (plan.rows.length - 1) * gy;
+      var top = y + Math.max(0, (areaH - used) / 2);
+      var idx = 0;
+      plan.rows.forEach(function (count, r) {
+        var rowW = count * w + (count - 1) * gx, x0 = cx - rowW / 2;
+        for (var j = 0; j < count; j++, idx++) {
+          drawPlayer(g, people[idx].p, people[idx].gk, x0 + j * (w + gx), top + r * (plan.h + gy), w);
+        }
+      });
+    }
+    g.restore();
+
+    if (opts.watermark) {
+      g.save();
+      g.globalAlpha = 0.14;
+      g.fillStyle = '#000';
+      g.font = '700 150px Inter, Arial, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.translate(W / 2, H / 2); g.rotate(-Math.PI / 6);
+      for (var yy = -2600; yy <= 2600; yy += 520) {
+        for (var xx = -2400; xx <= 2400; xx += 1300) g.fillText(t('preview') + ' · BESPOKE', xx + (yy / 520 % 2 ? 650 : 0), yy);
+      }
+      g.restore();
+    }
+    g.restore();
+  }
+
+  /* ── The on-screen preview ───────────────────────────────────────────── */
+  var canvas = document.getElementById('ts-canvas');
+  var queued = false;
+  function sizeCanvas() {
+    var rect = canvas.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    var w = Math.round(Math.max(200, rect.width || 620) * dpr);
+    w = Math.min(w, 1500);
+    var h = Math.round(w * PAGE_H / PAGE_W);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  }
+  function redraw() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () {
+      queued = false;
+      sizeCanvas();
+      var g = canvas.getContext('2d');
+      g.setTransform(canvas.width / PAGE_W, 0, 0, canvas.width / PAGE_W, 0, 0);
+      g.imageSmoothingQuality = 'high';
+      render(g, { watermark: !!CFG.watermark });
+      updateNotes();
+    });
+  }
+  window.addEventListener('resize', redraw);
+
+  /* ── Controls ────────────────────────────────────────────────────────── */
+  function changed(what) {
+    if (what === 'fonts') { capCache = {}; }
+    redraw();
+    if (what === 'kit') scheduleThumbs();
+  }
+
+  // Text, checkboxes and selects bound to S by data-k.
+  Array.prototype.forEach.call(root.querySelectorAll('[data-k]'), function (el) {
+    var k = el.getAttribute('data-k');
+    if (el.hasAttribute('data-range')) {
+      var r = el.getAttribute('data-range').split('-');
+      for (var n = +r[0]; n <= +r[1]; n++) { var o = document.createElement('option'); o.value = n; o.textContent = n; el.appendChild(o); }
+    }
+    if (el.hasAttribute('data-fonts')) {
+      FONTS.forEach(function (f) { var o = document.createElement('option'); o.value = f.id; o.textContent = f.label; el.appendChild(o); });
+    }
+    var ev = el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input';
+    el.addEventListener(ev, function () {
+      var v = el.type === 'checkbox' ? el.checked : el.value;
+      if (el.hasAttribute('data-int')) v = parseInt(v, 10) || 0;
+      setPath(S, k, v);
+      if (el.hasAttribute('data-fonts')) { loadFont(v).then(function () { changed('fonts'); }); }
+      if (k === 'keepers' || k === 'outfield' || k === 'positions') buildPlayers();
+      if (k === 'coaches.n') buildCoaches();
+      if (k.indexOf('kits.') === 0) { syncKitUi(); changed('kit'); return; }
+      changed();
+    });
+  });
+  function syncInputs() {
+    Array.prototype.forEach.call(root.querySelectorAll('[data-k]'), function (el) {
+      var v = getPath(S, el.getAttribute('data-k'));
+      if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v;
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('[data-seg]'), function (seg) {
+      var v = getPath(S, seg.getAttribute('data-seg'));
+      Array.prototype.forEach.call(seg.querySelectorAll('[data-v]'), function (b) { b.classList.toggle('is-on', b.getAttribute('data-v') === v); });
+    });
+  }
+  Array.prototype.forEach.call(root.querySelectorAll('[data-seg]'), function (seg) {
+    seg.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-v]'); if (!b) return;
+      setPath(S, seg.getAttribute('data-seg'), b.getAttribute('data-v'));
+      syncInputs(); changed();
+    });
+  });
+
+  // Colour pickers: the kit colours most clubs need, plus any colour.
+  var colourEls = [];
+  Array.prototype.forEach.call(root.querySelectorAll('[data-colour]'), function (box) {
+    var k = box.getAttribute('data-colour');
+    SWATCHES.forEach(function (hex) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.style.background = hex; b.setAttribute('data-hex', hex); b.setAttribute('aria-label', hex);
+      box.appendChild(b);
+    });
+    var custom = document.createElement('label');
+    custom.className = 'ts-custom'; custom.title = t('custom');
+    custom.innerHTML = '<input type="color" aria-label=""><span>+</span>';
+    custom.querySelector('input').setAttribute('aria-label', t('custom'));
+    box.appendChild(custom);
+    var input = custom.querySelector('input');
+    function set(hex) {
+      var before = getPath(S, k);
+      setPath(S, k, hex.toUpperCase());
+      // A kit's sleeves, cuffs and collar follow its shirt colour until
+      // they're given one of their own.
+      var m = /^kits\.(out|gk)\.shirt$/.exec(k) || (k === 'coaches.shirt' ? [0, 'coach'] : null);
+      if (m) {
+        var o = m[1] === 'coach' ? S.coaches : S.kits[m[1]];
+        ['sleeve', 'cuff', 'collar'].forEach(function (p) { if (o[p] && o[p].toUpperCase() === String(before).toUpperCase()) o[p] = hex.toUpperCase(); });
+        if (m[1] === 'out' && S.border.toUpperCase() === String(before).toUpperCase()) S.border = hex.toUpperCase();
+        if (m[1] === 'coach' && lum(hex) > 0.75 && lum(S.coaches.text) > 0.75) S.coaches.text = '#111111';
+        if (m[1] === 'coach' && lum(hex) < 0.35 && lum(S.coaches.text) < 0.35) S.coaches.text = '#FFFFFF';
+      }
+      syncColours();
+      changed(k.indexOf('kits.') === 0 ? 'kit' : '');
+    }
+    box.addEventListener('click', function (e) { var b = e.target.closest('[data-hex]'); if (b) set(b.getAttribute('data-hex')); });
+    input.addEventListener('input', function () { set(input.value); });
+    colourEls.push({ box: box, k: k, input: input, custom: custom });
+  });
+  function syncColours() {
+    colourEls.forEach(function (c) {
+      var v = String(getPath(S, c.k) || '').toUpperCase(), hit = false;
+      Array.prototype.forEach.call(c.box.querySelectorAll('[data-hex]'), function (b) {
+        var on = b.getAttribute('data-hex') === v; b.classList.toggle('is-on', on); if (on) hit = true;
+      });
+      c.custom.style.background = hit ? '' : v;
+      c.custom.classList.toggle('is-on', !hit);
+      if (/^#[0-9A-F]{6}$/.test(v)) c.input.value = v.toLowerCase();
+    });
+  }
+
+  // Pattern pickers, each showing the pattern on that kit's own colours.
+  var patBtns = { out: [], gk: [] };
+  Array.prototype.forEach.call(root.querySelectorAll('[data-patterns]'), function (box) {
+    var kit = box.getAttribute('data-patterns');
+    PATTERNS.forEach(function (p) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('data-pat', p);
+      var c = document.createElement('canvas'); c.width = 112; c.height = 138;
+      var s = document.createElement('span'); s.textContent = t('pat-' + p);
+      b.appendChild(c); b.appendChild(s);
+      box.appendChild(b);
+      patBtns[kit].push({ b: b, c: c, p: p });
+    });
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pat]'); if (!b) return;
+      S.kits[kit].pattern = b.getAttribute('data-pat');
+      syncKitUi(); changed();
+    });
+  });
+  var thumbTimer = 0;
+  function scheduleThumbs() { clearTimeout(thumbTimer); thumbTimer = setTimeout(drawThumbs, 120); }
+  function drawThumbs() {
+    ['out', 'gk'].forEach(function (kit) {
+      patBtns[kit].forEach(function (pb) {
+        var c = Object.assign({}, S.kits[kit], { pattern: pb.p });
+        var sh = colouredShirt('back', c, 0.18);
+        var g = pb.c.getContext('2d');
+        g.clearRect(0, 0, pb.c.width, pb.c.height);
+        if (sh) g.drawImage(sh, 0, 0, pb.c.width, pb.c.height);
+      });
+    });
+  }
+  function syncKitUi() {
+    ['out', 'gk'].forEach(function (kit) {
+      var k = S.kits[kit], plain = !k.pattern || k.pattern === 'plain';
+      patBtns[kit].forEach(function (pb) { pb.b.classList.toggle('is-on', pb.p === k.pattern); });
+      Array.prototype.forEach.call(root.querySelectorAll('[data-needs-pattern="' + kit + '"]'), function (el) { el.hidden = plain; });
+      var sl = root.querySelector('[data-sleeve="' + kit + '"]');
+      if (sl) sl.hidden = !plain && !!k.patSleeves;
+    });
+  }
+
+  // Player and coach lists.
+  function personRow(list, i, tag, gk, withPos, coach) {
+    var row = document.createElement('div');
+    row.className = 'ts-player' + (withPos ? ' with-pos' : '');
+    var tg = document.createElement('div'); tg.className = 'ts-tag' + (gk ? ' gk' : ''); tg.textContent = tag;
+    row.appendChild(tg);
+    function field(prop, ph, max, cls) {
+      var inp = document.createElement('input');
+      inp.type = 'text'; inp.maxLength = max; inp.placeholder = ph; inp.setAttribute('aria-label', ph + ' ' + tag);
+      if (cls) inp.inputMode = cls;
+      inp.value = coach ? (S.coaches.list[i] || '') : (list[i][prop] || '');
+      inp.addEventListener('input', function () {
+        if (coach) S.coaches.list[i] = inp.value; else list[i][prop] = inp.value;
+        redraw();
+      });
+      row.appendChild(inp);
+      return inp;
+    }
+    if (coach) { field('', t('initials'), 10); row.style.gridTemplateColumns = '34px minmax(0,1fr)'; return row; }
+    field('name', t('name'), 20);
+    field('num', t('number'), 3, 'numeric');
+    if (withPos) field('pos', t('position'), 4);
+    return row;
+  }
+  function buildPlayers() {
+    var box = document.getElementById('ts-player-list');
+    box.innerHTML = '';
+    var gkN = clampInt(S.keepers, 0, 3), outN = clampInt(S.outfield, 1, 30), i;
+    for (i = 0; i < gkN; i++) box.appendChild(personRow(S.gk, i, t('gk'), true, S.positions));
+    for (i = 0; i < outN; i++) box.appendChild(personRow(S.out, i, String(i + 1), false, S.positions));
+  }
+  function buildCoaches() {
+    var box = document.getElementById('ts-coach-list');
+    box.innerHTML = '';
+    for (var i = 0; i < clampInt(S.coaches.n, 0, 4); i++) box.appendChild(personRow(null, i, String(i + 1), false, false, true));
+  }
+  function updateNotes() {
+    var n = root.querySelector('[data-note="players"]');
+    if (n) n.textContent = (clampInt(S.keepers, 0, 3) + clampInt(S.outfield, 1, 30)) + ' ' + t('players');
+    var c = root.querySelector('[data-note="coaches"]');
+    if (c) c.textContent = S.coaches.n ? S.coaches.n + ' ' + t(S.coaches.n === 1 ? 'coachNote' : 'coachesNote') : t('none');
+  }
+
+  /* ── Uploads ─────────────────────────────────────────────────────────── */
+  var status = document.getElementById('ts-status');
+  function say(msg, isErr) { status.textContent = msg || ''; status.classList.toggle('is-error', !!isErr); }
+  function post(fd) {
+    return fetch(CFG.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (!j || !j.success) throw new Error((j && j.data) || 'failed'); return j.data; });
+  }
+  function uploadImage(file) {
+    var fd = new FormData();
+    fd.append('action', 'bespoke_upload_badge');
+    fd.append('nonce', CFG.nonce || '');
+    fd.append('badge', file, file.name || 'image.png');
+    return post(fd);
+  }
+  function setThumb(which) {
+    var el = document.getElementById(which === 'badge' ? 'ts-badge-thumb' : 'ts-sponsor-thumb');
+    var url = S[which];
+    el.style.backgroundImage = url ? 'url("' + url.replace(/"/g, '%22') + '")' : '';
+    el.classList.toggle('has-img', !!url);
+    var clr = root.querySelector('[data-clear="' + which + '"]');
+    if (clr) clr.hidden = !url;
+  }
+  Array.prototype.forEach.call(root.querySelectorAll('[data-upload]'), function (btn) {
+    var which = btn.getAttribute('data-upload');
+    var input = root.querySelector('[data-file="' + which + '"]');
+    btn.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      input.value = '';
+      if (!file) return;
+      var local = URL.createObjectURL(file);
+      loadImg(local).then(function (im) {
+        IMG[which] = im;
+        S[which] = '';
+        setThumb(which);
+        document.getElementById(which === 'badge' ? 'ts-badge-thumb' : 'ts-sponsor-thumb').style.backgroundImage = 'url("' + local + '")';
+        document.getElementById(which === 'badge' ? 'ts-badge-thumb' : 'ts-sponsor-thumb').classList.add('has-img');
+        if (which === 'badge' && S.badgeTop === 'none') S.badgeTop = 'centre';
+        syncInputs(); changed();
+        say(t('uploadingBadge'));
+        return uploadImage(file).then(function (d) { S[which] = d.url; say(''); setThumb(which); });
+      }).catch(function (e) { say(e && e.message && e.message !== 'img' ? e.message : t('badImage'), true); });
+    });
+  });
+  var clrSponsor = root.querySelector('[data-clear="sponsor"]');
+  if (clrSponsor) clrSponsor.addEventListener('click', function () { IMG.sponsor = null; S.sponsor = ''; setThumb('sponsor'); changed(); });
+
+  /* ── Add to basket ───────────────────────────────────────────────────── */
+  // The print file is made here at full size, saved, and only then is the
+  // line added to the basket — so the basket never holds a sheet with no file.
+  function jpegAt300dpi(blob) {
+    return blob.arrayBuffer().then(function (buf) {
+      var b = new Uint8Array(buf);
+      // JFIF header: units at 13, densities at 14-17.
+      if (b[2] === 0xFF && b[3] === 0xE0 && b[6] === 0x4A && b[7] === 0x46 && b[8] === 0x49 && b[9] === 0x46) {
+        b[13] = 1; b[14] = 300 >> 8; b[15] = 300 & 255; b[16] = 300 >> 8; b[17] = 300 & 255;
+      }
+      return new Blob([b], { type: 'image/jpeg' });
+    });
+  }
+  function toBlob(c, type, q) { return new Promise(function (res) { c.toBlob(res, type, q); }); }
+  function fileTitle() {
+    var l = titleLines();
+    return (l[0] || 'Team Sheet').replace(/[^A-Za-z0-9 '&()-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  }
+  var addBtn = document.getElementById('ts-add');
+  addBtn.addEventListener('click', function () {
+    if (addBtn.disabled) return;
+    addBtn.disabled = true;
+    say(t('working'));
+    Promise.all([loadFont(S.font), loadFont(S.titleFont)]).then(function () {
+      capCache = {};
+      var big = mk(PAGE_W, PAGE_H), bg = big.getContext('2d');
+      bg.imageSmoothingQuality = 'high';
+      render(bg, { watermark: false });
+      var small = mk(600, Math.round(600 * PAGE_H / PAGE_W)), sg = small.getContext('2d');
+      sg.setTransform(600 / PAGE_W, 0, 0, 600 / PAGE_W, 0, 0);
+      sg.imageSmoothingQuality = 'high';
+      render(sg, { watermark: !!CFG.watermark });
+      return Promise.all([toBlob(big, 'image/jpeg', 0.92).then(jpegAt300dpi), toBlob(small, 'image/png')]);
+    }).then(function (blobs) {
+      say(t('uploading'));
+      var fd = new FormData();
+      fd.append('action', 'bespoke_upload_team_sheet');
+      fd.append('nonce', CFG.nonce || '');
+      fd.append('sheet', blobs[0], 'team-sheet.jpg');
+      var fd2 = new FormData();
+      fd2.append('action', 'bespoke_upload_preview');
+      fd2.append('nonce', CFG.nonce || '');
+      fd2.append('preview', blobs[1], 'preview.png');
+      return Promise.all([post(fd), post(fd2)]);
+    }).then(function (res) {
+      say(t('adding'));
+      var gkN = clampInt(S.keepers, 0, 3), outN = clampInt(S.outfield, 1, 30);
+      var fd = new FormData();
+      fd.append('action', 'bespoke_add_to_cart');
+      fd.append('nonce', CFG.nonce || '');
+      fd.append('product_id', CFG.productId || 0);
+      fd.append('bespoke_type', CFG.productType || 'team_sheet');
+      fd.append('bespoke_preview_url', res[1].url || '');
+      // No bespoke_badge_url: the badge is already in the picture, and that
+      // field would ask for a "Club name" at checkout meant for printed kit.
+      fd.append('bespoke_team_sheet', JSON.stringify({
+        token: res[0].token,
+        title: titleLines(),
+        file: fileTitle(),
+        keepers: gkN, outfield: outN, coaches: clampInt(S.coaches.n, 0, 4)
+      }));
+      fd.append('bespoke_state', JSON.stringify(S));
+      if (replaceKey) fd.append('bespoke_replace_key', replaceKey);
+      return post(fd);
+    }).then(function (d) {
+      window.location.href = (d && d.cart_url) || '/basket/';
+    }).catch(function (e) {
+      addBtn.disabled = false;
+      say((e && e.message && e.message !== 'failed' ? e.message + ' ' : '') + t('failed'), true);
+    });
+  });
+
+  /* ── Mobile: jump back up to the preview ─────────────────────────────── */
+  var jump = document.getElementById('ts-jump');
+  if (jump) jump.addEventListener('click', function () { document.getElementById('ts-preview').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+
+  // The local test page (tools/customiser-harness.mjs) looks inside.
+  if (CFG.debug) window.__ts = { S: S, render: render, colouredShirt: colouredShirt, PATTERNS: PATTERNS, mk: mk, redraw: redraw, IMG: IMG,
+    sync: function () { syncInputs(); syncColours(); buildPlayers(); buildCoaches(); syncKitUi(); scheduleThumbs(); redraw(); } };
+
+  /* ── Start ───────────────────────────────────────────────────────────── */
+  var busy = document.getElementById('ts-busy');
+  busy.hidden = false;
+  var restore = CFG.restore && CFG.restore.state;
+  if (restore) {
+    merge(S, restore);
+    if (CFG.restore.mode === 'edit') replaceKey = CFG.restore.key || '';
+  }
+  var waits = [
+    loadImg(SHIRTS.back.src).then(function (im) { SHIRTS.back.img = im; }),
+    loadImg(SHIRTS.front.src).then(function (im) { SHIRTS.front.img = im; }),
+    loadFont(S.font), loadFont(S.titleFont)
+  ];
+  ['badge', 'sponsor'].forEach(function (w) {
+    if (S[w]) waits.push(loadImg(S[w]).then(function (im) { IMG[w] = im; setThumb(w); }).catch(function () { S[w] = ''; }));
+  });
+  syncInputs(); syncColours(); buildPlayers(); buildCoaches(); syncKitUi();
+  Promise.all(waits.map(function (p) { return p.catch(function () {}); })).then(function () {
+    busy.hidden = true;
+    capCache = {};
+    drawThumbs();
+    redraw();
+  });
+})();
+</script>
+</body>
+</html>

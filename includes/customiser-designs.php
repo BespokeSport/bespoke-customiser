@@ -232,6 +232,11 @@ function bespoke_get_product_types() {
         // awareness ones, so it gets its own product rather than being a
         // theme among them.
         'running_tags_id'     => 'Running Tags — Emergency ID',
+        // Team Sheet — an A4 the customer designs and downloads as a JPG:
+        // badge, coaches, keeper and outfield kits, names and numbers. A
+        // download, nothing made or posted. Its own page, not customiser.html
+        // — see customiser-team-sheet.php.
+        'team_sheet'          => 'Team Sheet (download)',
     ];
     // Merge in admin-managed types added via Product Setup → "Add a product
     // type". A custom key never overrides a core one.

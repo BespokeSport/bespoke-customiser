@@ -1476,8 +1476,20 @@ function bespoke_handle_add_to_cart() {
             // customer didn't design a second face. See bespoke_parse_inside_face().
             'face_inside' => bespoke_parse_inside_face(),
 
+            // ── Team sheet (1.5.40) ─────────────────────────────────────────
+            // The A4 the customer made: a token for the JPG already saved by
+            // bespoke_upload_team_sheet, plus the title and head-counts for
+            // the basket. null on every other product. See
+            // customiser-team-sheet.php.
+            'team_sheet' => function_exists( 'bespoke_parse_team_sheet' ) ? bespoke_parse_team_sheet() : null,
+
         ],
     ];
+
+    // A team sheet line with no sheet behind it would be an order for nothing.
+    if ( 'team_sheet' === $product_type && empty( $customisation['data']['team_sheet'] ) ) {
+        wp_send_json_error( 'Your team sheet didn\'t save. Please try Add to basket again.' );
+    }
 
     // ── Resolve variation (if the product is variable) ──────────────────────
     // Match the customer's chosen size + (when set) bg_variant_label

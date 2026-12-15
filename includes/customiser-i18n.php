@@ -577,6 +577,9 @@ function bespoke_customiser_skip_dynamic_translation( $selectors ) {
 			// (alt=""), and the real photos' alt text is translated with the
 			// page, so there is nothing here for the live translator to do.
 			'.bs-photos__track',
+			// The team sheet maker (1.5.40). Everything it writes comes from
+			// its own hidden word list, translated with the page.
+			'#ts-root',
 		]
 	);
 }

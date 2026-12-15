@@ -99,6 +99,9 @@ if ( ! $product ) {
             'NO MINIMUM ORDER', 'UK MADE', '5 DAY DISPATCH',
             'YOUR CREST YOUR COLOURS', 'GRASSROOTS TO ELITE', 'EXPRESS PRINT AVAILABLE',
         ];
+        // A product can say something else here (the team sheet is a
+        // download: no dispatch, nothing printed).
+        $ticker_items = (array) apply_filters( 'bespoke_product_ticker_items', $ticker_items, $product );
         // Tripled for a seamless -33.333% scroll loop (matches the homepage).
         $ticker_loop = array_merge( $ticker_items, $ticker_items, $ticker_items );
         ?>
