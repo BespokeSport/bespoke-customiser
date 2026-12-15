@@ -102,7 +102,7 @@
 
   <div class="ts-controls">
 
-    <details class="ts-step" open>
+    <details class="ts-step" name="ts-step" open>
       <summary><span class="ts-num">1</span>Club badge</summary>
       <div class="ts-body">
         <div class="ts-upload">
@@ -125,7 +125,7 @@
       </div>
     </details>
 
-    <details class="ts-step">
+    <details class="ts-step" name="ts-step">
       <summary><span class="ts-num">2</span>Title and border</summary>
       <div class="ts-body">
         <div>
@@ -145,7 +145,7 @@
       </div>
     </details>
 
-    <details class="ts-step">
+    <details class="ts-step" name="ts-step">
       <summary><span class="ts-num">3</span>Coaches<span class="ts-sum-note" data-note="coaches"></span></summary>
       <div class="ts-body">
         <div>
@@ -163,37 +163,37 @@
       </div>
     </details>
 
-    <details class="ts-step">
+    <details class="ts-step" name="ts-step">
       <summary><span class="ts-num">4</span>Outfield kit</summary>
       <div class="ts-body" data-kit="out">
         <div><span class="ts-label">Shirt colour</span><div class="ts-colour" data-colour="kits.out.shirt"></div></div>
+        <div><span class="ts-label">Name and number colour</span><div class="ts-colour" data-colour="kits.out.text"></div></div>
+        <div><span class="ts-label">Name and number outline</span><div class="ts-colour" data-colour="kits.out.outline"></div></div>
         <div><span class="ts-label">Pattern</span><div class="ts-patterns" data-patterns="out"></div></div>
         <div data-needs-pattern="out"><span class="ts-label">Pattern colour</span><div class="ts-colour" data-colour="kits.out.pc"></div></div>
         <label class="ts-check" data-needs-pattern="out"><input type="checkbox" data-k="kits.out.patSleeves"> Pattern on the sleeves too</label>
         <div data-sleeve="out"><span class="ts-label">Sleeve colour</span><div class="ts-colour" data-colour="kits.out.sleeve"></div></div>
         <div><span class="ts-label">Cuff colour</span><div class="ts-colour" data-colour="kits.out.cuff"></div></div>
         <div><span class="ts-label">Collar colour</span><div class="ts-colour" data-colour="kits.out.collar"></div></div>
-        <div><span class="ts-label">Name and number colour</span><div class="ts-colour" data-colour="kits.out.text"></div></div>
-        <div><span class="ts-label">Name and number outline</span><div class="ts-colour" data-colour="kits.out.outline"></div></div>
       </div>
     </details>
 
-    <details class="ts-step">
+    <details class="ts-step" name="ts-step">
       <summary><span class="ts-num">5</span>Goalkeeper kit</summary>
       <div class="ts-body" data-kit="gk">
         <div><span class="ts-label">Shirt colour</span><div class="ts-colour" data-colour="kits.gk.shirt"></div></div>
+        <div><span class="ts-label">Name and number colour</span><div class="ts-colour" data-colour="kits.gk.text"></div></div>
+        <div><span class="ts-label">Name and number outline</span><div class="ts-colour" data-colour="kits.gk.outline"></div></div>
         <div><span class="ts-label">Pattern</span><div class="ts-patterns" data-patterns="gk"></div></div>
         <div data-needs-pattern="gk"><span class="ts-label">Pattern colour</span><div class="ts-colour" data-colour="kits.gk.pc"></div></div>
         <label class="ts-check" data-needs-pattern="gk"><input type="checkbox" data-k="kits.gk.patSleeves"> Pattern on the sleeves too</label>
         <div data-sleeve="gk"><span class="ts-label">Sleeve colour</span><div class="ts-colour" data-colour="kits.gk.sleeve"></div></div>
         <div><span class="ts-label">Cuff colour</span><div class="ts-colour" data-colour="kits.gk.cuff"></div></div>
         <div><span class="ts-label">Collar colour</span><div class="ts-colour" data-colour="kits.gk.collar"></div></div>
-        <div><span class="ts-label">Name and number colour</span><div class="ts-colour" data-colour="kits.gk.text"></div></div>
-        <div><span class="ts-label">Name and number outline</span><div class="ts-colour" data-colour="kits.gk.outline"></div></div>
       </div>
     </details>
 
-    <details class="ts-step">
+    <details class="ts-step" name="ts-step">
       <summary><span class="ts-num">6</span>Sponsor<span class="ts-sum-note">Optional</span></summary>
       <div class="ts-body">
         <div class="ts-upload">
@@ -209,7 +209,7 @@
       </div>
     </details>
 
-    <details class="ts-step">
+    <details class="ts-step" name="ts-step">
       <summary><span class="ts-num">7</span>Players<span class="ts-sum-note" data-note="players"></span></summary>
       <div class="ts-body">
         <div class="ts-row">
@@ -229,6 +229,8 @@
           <select id="ts-name-font" data-k="font" data-fonts></select>
         </div>
         <label class="ts-check"><input type="checkbox" data-k="positions"> Show positions under the shirts (GK, CB, ST…)</label>
+        <div><span class="ts-label">Outfield names and numbers colour</span><div class="ts-colour" data-colour="kits.out.text"></div></div>
+        <div><span class="ts-label">Goalkeeper names and numbers colour</span><div class="ts-colour" data-colour="kits.gk.text"></div></div>
         <div class="ts-players" id="ts-player-list"></div>
         <p class="ts-help">Leave a number empty for a shirt with just the name.</p>
       </div>
@@ -1123,6 +1125,22 @@
     }).catch(function (e) {
       addBtn.disabled = false;
       say((e && e.message && e.message !== 'failed' ? e.message + ' ' : '') + t('failed'), true);
+    });
+  });
+
+  /* ── One section open at a time ─────────────────────────────────────── */
+  // The name attribute on the sections does this in current browsers; this
+  // covers older ones. When the section above closes, the one just opened
+  // moves up the page, so it's brought back into view under the site header.
+  var steps = Array.prototype.slice.call(root.querySelectorAll('details.ts-step'));
+  steps.forEach(function (d) {
+    d.addEventListener('toggle', function () {
+      if (!d.open) return;
+      steps.forEach(function (o) { if (o !== d && o.open) o.open = false; });
+      requestAnimationFrame(function () {
+        var top = d.getBoundingClientRect().top;
+        if (top < 80) window.scrollBy({ top: top - 100, behavior: 'smooth' });
+      });
     });
   });
 
