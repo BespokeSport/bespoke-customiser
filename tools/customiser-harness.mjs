@@ -172,7 +172,8 @@ function teamSheetPage(query) {
     restore: /(^|&)restore(=|&|$)/.test(query) && fs.existsSync(path.join(os.tmpdir(), 'bespoke-harness-out', 'state.json'))
       ? { mode: 'edit', key: 'harnesskey', state: JSON.parse(fs.readFileSync(path.join(os.tmpdir(), 'bespoke-harness-out', 'state.json'), 'utf8')) }
       : null,
-    fonts: [{ id: 'bespoke-font-0', label: 'Book Antiqua', url: '/test-fonts/BKANT.TTF' }]
+    fonts: [{ id: 'bespoke-font-0', label: 'Book Antiqua', url: '/test-fonts/BKANT.TTF' },
+            { id: 'bespoke-font-1', label: 'Athletic', url: '/test-fonts/Athletic.TTF' }]
   };
   return `<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -201,7 +202,10 @@ http.createServer((req, res) => {
   }
   if (pathname.startsWith('/plugin-assets/') || pathname.startsWith('/test-fonts/')) {
     const rel = decodeURIComponent(pathname).replace(/^\/(plugin-assets|test-fonts)\//, '');
-    const base = pathname.startsWith('/test-fonts/') ? 'C:/Windows/Fonts' : path.join(repo, 'assets');
+    let base = pathname.startsWith('/test-fonts/') ? 'C:/Windows/Fonts' : path.join(repo, 'assets');
+    // Fonts installed for one user only (like the site's Athletic) live here.
+    const userFonts = path.join(os.homedir(), 'AppData/Local/Microsoft/Windows/Fonts');
+    if (pathname.startsWith('/test-fonts/') && !fs.existsSync(path.join(base, rel)) && fs.existsSync(path.join(userFonts, rel))) base = userFonts;
     const file = path.join(base, rel);
     if (!file.startsWith(path.resolve(base)) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
     const types = { '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.TTF': 'font/ttf' };
