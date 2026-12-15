@@ -1844,6 +1844,20 @@ var DEFDESIGN = 'vanguard';
   }
 })();
 
+// ── Grip socks: black name and number to start with ───────────────────
+// Nick, 15 Dec 2026. The customer can still pick any colour. The colour
+// tiles in the markup say white, so they're put right here as well.
+(function(){
+  var raw = (window.BespokeConfig && window.BespokeConfig.productType) || '';
+  if (raw !== 'gripsocks') return;
+  DEFCOL.name = '#000000';
+  DEFCOL.num  = '#000000';
+  ['name', 'num'].forEach(function(z){
+    var ct = document.getElementById('ct-' + z); if (ct) ct.style.background = '#000000';
+    var cp = document.getElementById('cp-' + z); if (cp) cp.value = '#000000';
+  });
+})();
+
 // Per-product size buttons (admin "Customiser size buttons" field). Drives
 // the in-customiser size selector; the chosen label is what's stored on the
 // order as "Size". An empty list = no sizes configured for this product, in
@@ -6528,6 +6542,8 @@ function reset(){
   // Fresh S is back on the default font — redraw the pickers to match.
   try { buildFontGrid('name'); buildFontGrid('num'); } catch(_){}
   try { renderTextBoxes(); } catch(_){}
+  // Fresh S is back on the product's starting text colour — show it.
+  try { _syncZoneSwatch('name'); _syncZoneSwatch('num'); } catch(_){}
   goTo(0);
 }
 
