@@ -606,7 +606,7 @@ add_action( 'wp_footer', function () {
 			'class'    => 'bespoke-popup__img',
 			'loading'  => 'lazy',
 			'decoding' => 'async',
-			'sizes'    => '(max-width: 480px) 88vw, 390px',
+			'sizes'    => '(max-width: 620px) 92vw, 560px',
 		] ) : '';
 		$start  = bespoke_popup_ts( $p['start'] );
 		$end    = bespoke_popup_ts( $p['end'] );
@@ -616,7 +616,11 @@ add_action( 'wp_footer', function () {
 		?>
 		<div class="bespoke-popup" hidden data-key="<?php echo esc_attr( $key ); ?>" data-start="<?php echo esc_attr( $start ? $start * 1000 : '' ); ?>" data-end="<?php echo esc_attr( $end ? $end * 1000 : '' ); ?>"<?php echo 'test' === $p['mode'] ? ' data-test="1"' : ''; ?>>
 			<div class="bespoke-popup__backdrop" data-close></div>
-			<div class="bespoke-popup__card" role="dialog" aria-modal="true"<?php echo '' !== trim( $p['heading'] ) ? ' aria-labelledby="' . esc_attr( $tid ) . '"' : ''; ?> aria-describedby="<?php echo esc_attr( $xid ); ?>">
+			<?php
+			$words = '' !== trim( $p['heading'] ) || '' !== trim( wp_strip_all_tags( $p['message'] ) );
+			$card  = 'bespoke-popup__card' . ( $img ? ' bespoke-popup__card--pic' . ( $words ? '' : ' bespoke-popup__card--pic-only' ) : '' );
+			?>
+			<div class="<?php echo esc_attr( $card ); ?>" role="dialog" aria-modal="true"<?php echo '' !== trim( $p['heading'] ) ? ' aria-labelledby="' . esc_attr( $tid ) . '"' : ''; ?> aria-describedby="<?php echo esc_attr( $xid ); ?>">
 				<button type="button" class="bespoke-popup__x" data-close aria-label="<?php esc_attr_e( 'Close', 'bespoke-customiser' ); ?>">&times;</button>
 				<?php if ( 'test' === $p['mode'] ) : ?>
 					<p class="bespoke-popup__test">Only you can see this (testing)</p>
@@ -659,6 +663,13 @@ add_action( 'wp_footer', function () {
 		.bespoke-popup__ok:hover,.bespoke-popup__ok:focus-visible{background:#7DDCBB;outline:2px solid #F5F5F0;outline-offset:2px;}
 		.bespoke-popup__x{position:absolute;top:8px;right:10px;width:36px;height:36px;padding:0;border:0;background:none;color:#F5F5F0;font-size:28px;line-height:36px;cursor:pointer;opacity:.75;}
 		.bespoke-popup__x:hover,.bespoke-popup__x:focus-visible{opacity:1;color:#5DCAA5;background:none;}
+		/* With a picture: wider, and the picture close to the outline (Nick, 16 Dec 2026). */
+		.bespoke-popup__card--pic{max-width:580px;padding:10px 10px 22px;}
+		.bespoke-popup__card--pic .bespoke-popup__img{max-height:50vh;margin-bottom:16px;border-radius:10px;}
+		.bespoke-popup__card--pic-only .bespoke-popup__img{max-height:calc(100vh - 170px);}
+		.bespoke-popup__card--pic .bespoke-popup__title,.bespoke-popup__card--pic .bespoke-popup__text{padding:0 14px;}
+		.bespoke-popup__card--pic .bespoke-popup__test{margin:6px 44px 8px;}
+		.bespoke-popup__card--pic .bespoke-popup__x,.bespoke-popup__card--pic .bespoke-popup__x:hover,.bespoke-popup__card--pic .bespoke-popup__x:focus-visible{top:14px;right:14px;z-index:2;width:34px;height:34px;line-height:34px;font-size:24px;border-radius:50%;background:rgba(14,14,16,.75);opacity:1;}
 	</style>
 	<script>
 	(function () {
