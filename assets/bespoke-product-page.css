@@ -289,9 +289,20 @@ body.single-product .woocommerce-tabs .wc-tab {
   padding: 0 !important;
 }
 
+/* Only WooCommerce's own tab headings ("Description", "Additional
+   information", the reviews count): the tab label already says it. These
+   used to hide EVERY h2 in a panel, which hid the section headings written
+   in the descriptions too (31 products, found 16 Dec 2026). */
+body.single-product .woocommerce-tabs .panel > h2:first-child,
+body.single-product .woocommerce-tabs .wc-tab > h2:first-child,
+body.single-product .woocommerce-tabs .woocommerce-Reviews-title {
+  display: none !important;
+}
+
+/* A description's own section headings. */
 body.single-product .woocommerce-tabs .panel h2,
 body.single-product .woocommerce-tabs .wc-tab h2 {
-  display: none !important; /* the "Description" h2 — tab label already says it */
+  margin: 36px 0 14px !important;
 }
 
 body.single-product .woocommerce-tabs .panel p,
