@@ -11,6 +11,10 @@
  * Admin: Pop-ups (left-hand menu). Each pop-up has
  *  - Show it: Off / Only me (testing) / On: everyone.
  *  - Heading, message, button wording and an optional button link.
+ *  - Or a video instead (1.5.46, Nick: easier to make than GIFs): MP4,
+ *    WebM or MOV, playing silently on a loop. It only downloads when its
+ *    pop-up opens; people who ask for less motion get a still with a
+ *    play button instead.
  *  - An optional picture from the Media Library, at the top (added 1.5.44,
  *    Nick: "Is it possible to have an image upload option too?"). With a
  *    button link, the picture links there too.
@@ -150,7 +154,66 @@ function bespoke_popup_nice_time( $time ) {
 function bespoke_popup_is_empty( $p ) {
 	return '' === trim( $p['heading'] )
 		&& '' === trim( wp_strip_all_tags( $p['message'] ) )
-		&& ! ( $p['image'] && wp_attachment_is_image( $p['image'] ) );
+		&& ! bespoke_popup_media_ok( $p['image'] );
+}
+
+/** Is this Media Library item a video a browser can play? */
+function bespoke_popup_is_video( $id ) {
+	return $id && in_array( get_post_mime_type( $id ), [ 'video/mp4', 'video/webm', 'video/quicktime' ], true );
+}
+
+/** A picture or a video: something the pop-up can show. */
+function bespoke_popup_media_ok( $id ) {
+	return $id && ( wp_attachment_is_image( $id ) || bespoke_popup_is_video( $id ) );
+}
+
+/** A video's size in MB, or 0 if unknown. */
+function bespoke_popup_video_mb( $id ) {
+	$meta  = wp_get_attachment_metadata( $id );
+	$bytes = is_array( $meta ) && ! empty( $meta['filesize'] ) ? (int) $meta['filesize'] : 0;
+	if ( ! $bytes ) {
+		$file  = get_attached_file( $id );
+		$bytes = ( $file && file_exists( $file ) ) ? (int) filesize( $file ) : 0;
+	}
+	return $bytes ? round( $bytes / 1048576, 1 ) : 0;
+}
+
+/**
+ * The picture or video as HTML. On the site the video waits (preload none)
+ * until its pop-up opens; its shape goes in --r so the space is kept.
+ */
+function bespoke_popup_media_html( $id, $admin = false ) {
+	if ( ! $id ) {
+		return '';
+	}
+	if ( wp_attachment_is_image( $id ) ) {
+		return $admin
+			? wp_get_attachment_image( $id, 'medium' )
+			: wp_get_attachment_image( $id, 'large', false, [
+				'class'    => 'bespoke-popup__img',
+				'loading'  => 'lazy',
+				'decoding' => 'async',
+				'sizes'    => '(max-width: 620px) 92vw, 560px',
+			] );
+	}
+	if ( ! bespoke_popup_is_video( $id ) ) {
+		return '';
+	}
+	$url = wp_get_attachment_url( $id );
+	if ( ! $url ) {
+		return '';
+	}
+	if ( $admin ) {
+		return '<video src="' . esc_url( $url ) . '" muted loop autoplay playsinline></video>';
+	}
+	$meta  = wp_get_attachment_metadata( $id );
+	$w     = is_array( $meta ) ? absint( $meta['width'] ?? 0 ) : 0;
+	$h     = is_array( $meta ) ? absint( $meta['height'] ?? 0 ) : 0;
+	$label = trim( (string) get_the_title( $id ) );
+	return '<video class="bespoke-popup__video" src="' . esc_url( $url ) . '" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback'
+		. ( $w && $h ? ' style="--r:' . esc_attr( (string) round( $w / $h, 4 ) ) . '"' : '' )
+		. ( '' !== $label ? ' aria-label="' . esc_attr( $label ) . '"' : '' )
+		. '></video>';
 }
 
 /** Where it is right now, in words: for the list and the top of the edit screen. */
@@ -270,7 +333,16 @@ function bespoke_popup_box( $post ) {
 		$warn[] = 'The stop time is before the start time, so it will never show.';
 	}
 	if ( ! $fresh && bespoke_popup_is_empty( $p ) ) {
-		$warn[] = 'It has no heading, message or picture yet, so it won’t show.';
+		$warn[] = 'It has no heading, message, picture or video yet, so it won’t show.';
+	}
+	if ( bespoke_popup_is_video( $p['image'] ) ) {
+		$mb = bespoke_popup_video_mb( $p['image'] );
+		if ( $mb > 8 ) {
+			$warn[] = 'The video is ' . $mb . ' MB, so it will be slow to start on phones. Try exporting it shorter or smaller, aiming for under 5 MB.';
+		}
+		if ( 'video/quicktime' === get_post_mime_type( $p['image'] ) ) {
+			$warn[] = 'The video is a MOV file, which some browsers won’t play. Export it as MP4 to be safe.';
+		}
 	}
 	?>
 	<style>
@@ -286,7 +358,7 @@ function bespoke_popup_box( $post ) {
 		.bspu-list label{display:block;padding:3px 0;}
 		.bspu-group{margin:8px 0 2px;font-weight:600;color:#50575e;}
 		#bespoke_popup_box .description{max-width:560px;}
-		.bspu-image-preview img{display:block;max-width:300px;max-height:220px;width:auto;height:auto;margin:0 0 10px;border:1px solid #c3c4c7;border-radius:4px;}
+		.bspu-image-preview img,.bspu-image-preview video{display:block;max-width:300px;max-height:220px;width:auto;height:auto;margin:0 0 10px;border:1px solid #c3c4c7;border-radius:4px;}
 	</style>
 	<?php if ( ! $fresh ) : ?>
 		<p class="bspu-now"><strong>Right now:</strong> <?php echo esc_html( bespoke_popup_status( $p ) ); ?>.<br>
@@ -335,13 +407,16 @@ function bespoke_popup_box( $post ) {
 			</td>
 		</tr>
 		<tr>
-			<th scope="row">Picture</th>
+			<th scope="row">Picture or video</th>
 			<td>
-				<input type="hidden" id="bspu-image" name="bespoke_popup_image" value="<?php echo $p['image'] ? (int) $p['image'] : ''; ?>">
-				<div id="bspu-image-preview" class="bspu-image-preview"><?php echo $p['image'] ? wp_get_attachment_image( $p['image'], 'medium' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput ?></div>
-				<button type="button" class="button" id="bspu-image-choose"><?php echo $p['image'] ? 'Change picture' : 'Choose or upload a picture'; ?></button>
-				<button type="button" class="button-link" id="bspu-image-remove" style="margin-left:10px;color:#b32d2e;<?php echo $p['image'] ? '' : 'display:none;'; ?>">Remove picture</button>
-				<p class="description">Optional. It goes at the top of the pop-up, above the heading. Any shape works: tall pictures are shrunk to fit the screen. If you fill in “Button goes to”, the picture links there too. People using screen readers hear the picture’s Alternative Text from the Media Library.</p>
+				<?php $has_media = bespoke_popup_media_ok( $p['image'] ); ?>
+				<input type="hidden" id="bspu-image" name="bespoke_popup_image" value="<?php echo $has_media ? (int) $p['image'] : ''; ?>">
+				<div id="bspu-image-preview" class="bspu-image-preview"><?php echo $has_media ? bespoke_popup_media_html( $p['image'], true ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput ?></div>
+				<button type="button" class="button" id="bspu-image-choose"><?php echo $has_media ? 'Change' : 'Choose or upload a picture or video'; ?></button>
+				<button type="button" class="button-link" id="bspu-image-remove" style="margin-left:10px;color:#b32d2e;<?php echo $has_media ? '' : 'display:none;'; ?>">Remove</button>
+				<p class="description">Optional. It goes at the top of the pop-up, above the heading. Any shape works: tall ones are shrunk to fit the screen. If you fill in “Button goes to”, it links there too.</p>
+				<p class="description"><strong>Pictures:</strong> people using screen readers hear the picture’s Alternative Text from the Media Library.</p>
+				<p class="description"><strong>Videos:</strong> MP4 works everywhere. It plays straight away, on a loop, with no sound. Keep it short and under about 5 MB so it starts quickly on phones. Screen readers read out the video’s Title from the Media Library.</p>
 			</td>
 		</tr>
 		<tr>
@@ -402,17 +477,25 @@ function bespoke_popup_box( $post ) {
 			e.preventDefault();
 			if (!window.wp || !wp.media) return;
 			if (!frame) {
-				frame = wp.media({ title: 'Choose a picture for the pop-up', button: { text: 'Use this picture' }, library: { type: 'image' }, multiple: false });
+				frame = wp.media({ title: 'Choose a picture or video for the pop-up', button: { text: 'Use this' }, library: { type: ['image', 'video'] }, multiple: false });
 				frame.on('select', function () {
 					var a = frame.state().get('selection').first().toJSON();
-					var s = a.sizes || {};
-					var img = document.createElement('img');
-					img.src = (s.medium || s.large || s.full || a).url;
-					img.alt = '';
+					var el;
+					if (a.type === 'video') {
+						el = document.createElement('video');
+						el.src = a.url;
+						el.muted = true; el.loop = true; el.autoplay = true;
+						el.setAttribute('playsinline', '');
+					} else {
+						var s = a.sizes || {};
+						el = document.createElement('img');
+						el.src = (s.medium || s.large || s.full || a).url;
+						el.alt = '';
+					}
 					preview.innerHTML = '';
-					preview.appendChild(img);
+					preview.appendChild(el);
 					input.value = a.id;
-					choose.textContent = 'Change picture';
+					choose.textContent = 'Change';
 					remove.style.display = '';
 				});
 			}
@@ -422,7 +505,7 @@ function bespoke_popup_box( $post ) {
 			e.preventDefault();
 			input.value = '';
 			preview.innerHTML = '';
-			choose.textContent = 'Choose or upload a picture';
+			choose.textContent = 'Choose or upload a picture or video';
 			remove.style.display = 'none';
 		});
 
@@ -483,7 +566,7 @@ add_action( 'save_post_bespoke_popup', function ( $post_id ) {
 	update_post_meta( $post_id, '_bespoke_popup_also', $ids( 'bespoke_popup_also' ) );
 	update_post_meta( $post_id, '_bespoke_popup_never', $ids( 'bespoke_popup_never' ) );
 	$image = absint( $in['bespoke_popup_image'] ?? 0 );
-	update_post_meta( $post_id, '_bespoke_popup_image', ( $image && wp_attachment_is_image( $image ) ) ? $image : 0 );
+	update_post_meta( $post_id, '_bespoke_popup_image', bespoke_popup_media_ok( $image ) ? $image : 0 );
 } );
 
 /* Empty the page caches after a published pop-up changes, is binned or comes back. */
@@ -600,14 +683,9 @@ add_action( 'wp_footer', function () {
 	}
 	foreach ( $list as $p ) {
 		$key    = 'bespokePopup-' . $p['id'] . '-' . substr( md5( $p['heading'] . '|' . $p['message'] . '|' . $p['button'] . '|' . $p['link'] . '|' . $p['image'] ), 0, 10 );
-		// Lazy: a pop-up that never opens never downloads its picture. The
-		// width and height it carries keep the space while it arrives.
-		$img    = $p['image'] ? wp_get_attachment_image( $p['image'], 'large', false, [
-			'class'    => 'bespoke-popup__img',
-			'loading'  => 'lazy',
-			'decoding' => 'async',
-			'sizes'    => '(max-width: 620px) 92vw, 560px',
-		] ) : '';
+		// Lazy: a pop-up that never opens never downloads its picture or
+		// video. The size each carries keeps the space while it arrives.
+		$img    = bespoke_popup_media_html( $p['image'] );
 		$start  = bespoke_popup_ts( $p['start'] );
 		$end    = bespoke_popup_ts( $p['end'] );
 		$button = '' !== trim( $p['button'] ) ? $p['button'] : __( 'OK, got it', 'bespoke-customiser' );
@@ -627,9 +705,9 @@ add_action( 'wp_footer', function () {
 				<?php endif; ?>
 				<?php if ( $img ) : ?>
 					<?php if ( '' !== $p['link'] ) : ?>
-						<a class="bespoke-popup__imglink" href="<?php echo esc_url( $p['link'] ); ?>" data-go><?php echo $img; // phpcs:ignore WordPress.Security.EscapeOutput -- built by wp_get_attachment_image ?></a>
+						<a class="bespoke-popup__imglink" href="<?php echo esc_url( $p['link'] ); ?>" data-go><?php echo $img; // phpcs:ignore WordPress.Security.EscapeOutput -- built by bespoke_popup_media_html ?></a>
 					<?php else : ?>
-						<?php echo $img; // phpcs:ignore WordPress.Security.EscapeOutput -- built by wp_get_attachment_image ?>
+						<?php echo $img; // phpcs:ignore WordPress.Security.EscapeOutput -- built by bespoke_popup_media_html ?>
 					<?php endif; ?>
 				<?php endif; ?>
 				<?php if ( '' !== trim( $p['heading'] ) ) : ?>
@@ -669,6 +747,13 @@ add_action( 'wp_footer', function () {
 		.bespoke-popup__card--pic-only .bespoke-popup__img{max-height:calc(100vh - 170px);}
 		.bespoke-popup__card--pic .bespoke-popup__title,.bespoke-popup__card--pic .bespoke-popup__text{padding:0 14px;}
 		.bespoke-popup__card--pic .bespoke-popup__test{margin:6px 44px 8px;}
+		/* Videos: --r is the video's shape, --maxh the tallest it may be. */
+		.bespoke-popup__video{display:block;width:100%;height:auto;margin:0 auto 18px;border-radius:8px;background:transparent;}
+		.bespoke-popup__video[style]{aspect-ratio:var(--r);width:min(100%, calc(var(--maxh) * var(--r)));}
+		.bespoke-popup__card{--maxh:45vh;}
+		.bespoke-popup__card--pic{--maxh:50vh;}
+		.bespoke-popup__card--pic-only{--maxh:calc(100vh - 170px);}
+		.bespoke-popup__card--pic .bespoke-popup__video{margin-bottom:16px;border-radius:10px;}
 		.bespoke-popup__card--pic .bespoke-popup__x,.bespoke-popup__card--pic .bespoke-popup__x:hover,.bespoke-popup__card--pic .bespoke-popup__x:focus-visible{top:14px;right:14px;z-index:2;width:34px;height:34px;line-height:34px;font-size:24px;border-radius:50%;background:rgba(14,14,16,.75);opacity:1;}
 	</style>
 	<script>
@@ -693,8 +778,10 @@ add_action( 'wp_footer', function () {
 		function show(box, key, test) {
 			var before = document.activeElement;
 			function remember() { if (!test) { try { sessionStorage.setItem(key, '1'); } catch (e) {} } }
+			var vids = box.querySelectorAll('video');
 			function close() {
 				box.hidden = true;
+				for (var v = 0; v < vids.length; v++) { try { vids[v].pause(); } catch (e) {} }
 				remember();
 				document.removeEventListener('keydown', onKey);
 				if (before && before.focus) before.focus();
@@ -705,6 +792,17 @@ add_action( 'wp_footer', function () {
 			var goes = box.querySelectorAll('[data-go]');
 			for (var k = 0; k < goes.length; k++) goes[k].addEventListener('click', remember);
 			box.hidden = false;
+			// Videos start now, silently (browsers only autoplay muted video). People who
+			// ask for less motion, or whose phone blocks autoplay, get a play button.
+			var still = false;
+			try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+			Array.prototype.forEach.call(vids, function (vid) {
+				vid.muted = true;
+				if (still) { vid.controls = true; vid.preload = 'metadata'; return; }
+				vid.preload = 'auto';
+				var playing = vid.play();
+				if (playing && playing.catch) playing.catch(function () { vid.controls = true; });
+			});
 			document.addEventListener('keydown', onKey);
 			var ok = box.querySelector('.bespoke-popup__ok');
 			if (ok) ok.focus();
