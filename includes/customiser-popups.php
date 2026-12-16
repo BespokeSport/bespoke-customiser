@@ -11,6 +11,9 @@
  * Admin: Pop-ups (left-hand menu). Each pop-up has
  *  - Show it: Off / Only me (testing) / On: everyone.
  *  - Heading, message, button wording and an optional button link.
+ *  - An optional picture from the Media Library, at the top (added 1.5.44,
+ *    Nick: "Is it possible to have an image upload option too?"). With a
+ *    button link, the picture links there too.
  *  - Start showing / Stop showing: a date and time each, both optional.
  *  - Where: every page, home page, product pages, shop and category pages,
  *    basket, checkout; plus "also on these" and "never on these" lists of
@@ -114,6 +117,7 @@ function bespoke_popup_get( $id ) {
 		'where'   => is_array( $where ) ? array_values( array_intersect( $where, array_keys( bespoke_popup_places() ) ) ) : [],
 		'also'    => $list( '_bespoke_popup_also' ),
 		'never'   => $list( '_bespoke_popup_never' ),
+		'image'   => absint( get_post_meta( $id, '_bespoke_popup_image', true ) ),
 	];
 }
 
@@ -140,6 +144,13 @@ function bespoke_popup_ts( $time ) {
 function bespoke_popup_nice_time( $time ) {
 	$ts = bespoke_popup_ts( $time );
 	return $ts ? wp_date( 'D j M, H:i', $ts ) : '';
+}
+
+/** Nothing to show: no heading, no message and no picture. */
+function bespoke_popup_is_empty( $p ) {
+	return '' === trim( $p['heading'] )
+		&& '' === trim( wp_strip_all_tags( $p['message'] ) )
+		&& ! ( $p['image'] && wp_attachment_is_image( $p['image'] ) );
 }
 
 /** Where it is right now, in words: for the list and the top of the edit screen. */
@@ -187,6 +198,14 @@ function bespoke_popup_where_words( $p ) {
 
 add_action( 'add_meta_boxes_bespoke_popup', function () {
 	add_meta_box( 'bespoke_popup_box', 'Pop-up', 'bespoke_popup_box', 'bespoke_popup', 'normal', 'high' );
+} );
+
+/* The Media Library window for the picture, on the pop-up edit screen only. */
+add_action( 'admin_enqueue_scripts', function () {
+	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( $screen && 'post' === $screen->base && 'bespoke_popup' === $screen->post_type ) {
+		wp_enqueue_media();
+	}
 } );
 
 /** Products, pages and blog posts for the "also" and "never" lists. */
@@ -250,8 +269,8 @@ function bespoke_popup_box( $post ) {
 	if ( $p['start'] && $p['end'] && bespoke_popup_ts( $p['end'] ) <= bespoke_popup_ts( $p['start'] ) ) {
 		$warn[] = 'The stop time is before the start time, so it will never show.';
 	}
-	if ( ! $fresh && '' === trim( $p['heading'] ) && '' === trim( wp_strip_all_tags( $p['message'] ) ) ) {
-		$warn[] = 'It has no heading or message yet, so it won’t show.';
+	if ( ! $fresh && bespoke_popup_is_empty( $p ) ) {
+		$warn[] = 'It has no heading, message or picture yet, so it won’t show.';
 	}
 	?>
 	<style>
@@ -267,6 +286,7 @@ function bespoke_popup_box( $post ) {
 		.bspu-list label{display:block;padding:3px 0;}
 		.bspu-group{margin:8px 0 2px;font-weight:600;color:#50575e;}
 		#bespoke_popup_box .description{max-width:560px;}
+		.bspu-image-preview img{display:block;max-width:300px;max-height:220px;width:auto;height:auto;margin:0 0 10px;border:1px solid #c3c4c7;border-radius:4px;}
 	</style>
 	<?php if ( ! $fresh ) : ?>
 		<p class="bspu-now"><strong>Right now:</strong> <?php echo esc_html( bespoke_popup_status( $p ) ); ?>.<br>
@@ -312,6 +332,16 @@ function bespoke_popup_box( $post ) {
 					'media_buttons' => false,
 				] );
 				?>
+			</td>
+		</tr>
+		<tr>
+			<th scope="row">Picture</th>
+			<td>
+				<input type="hidden" id="bspu-image" name="bespoke_popup_image" value="<?php echo $p['image'] ? (int) $p['image'] : ''; ?>">
+				<div id="bspu-image-preview" class="bspu-image-preview"><?php echo $p['image'] ? wp_get_attachment_image( $p['image'], 'medium' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput ?></div>
+				<button type="button" class="button" id="bspu-image-choose"><?php echo $p['image'] ? 'Change picture' : 'Choose or upload a picture'; ?></button>
+				<button type="button" class="button-link" id="bspu-image-remove" style="margin-left:10px;color:#b32d2e;<?php echo $p['image'] ? '' : 'display:none;'; ?>">Remove picture</button>
+				<p class="description">Optional. It goes at the top of the pop-up, above the heading. Any shape works: tall pictures are shrunk to fit the screen. If you fill in “Button goes to”, the picture links there too. People using screen readers hear the picture’s Alternative Text from the Media Library.</p>
 			</td>
 		</tr>
 		<tr>
@@ -362,6 +392,40 @@ function bespoke_popup_box( $post ) {
 	</table>
 	<script>
 	(function () {
+		// The picture: WordPress's own Media Library window.
+		var input = document.getElementById('bspu-image');
+		var preview = document.getElementById('bspu-image-preview');
+		var choose = document.getElementById('bspu-image-choose');
+		var remove = document.getElementById('bspu-image-remove');
+		var frame = null;
+		choose.addEventListener('click', function (e) {
+			e.preventDefault();
+			if (!window.wp || !wp.media) return;
+			if (!frame) {
+				frame = wp.media({ title: 'Choose a picture for the pop-up', button: { text: 'Use this picture' }, library: { type: 'image' }, multiple: false });
+				frame.on('select', function () {
+					var a = frame.state().get('selection').first().toJSON();
+					var s = a.sizes || {};
+					var img = document.createElement('img');
+					img.src = (s.medium || s.large || s.full || a).url;
+					img.alt = '';
+					preview.innerHTML = '';
+					preview.appendChild(img);
+					input.value = a.id;
+					choose.textContent = 'Change picture';
+					remove.style.display = '';
+				});
+			}
+			frame.open();
+		});
+		remove.addEventListener('click', function (e) {
+			e.preventDefault();
+			input.value = '';
+			preview.innerHTML = '';
+			choose.textContent = 'Choose or upload a picture';
+			remove.style.display = 'none';
+		});
+
 		var picks = document.querySelectorAll('#bespoke_popup_box .bspu-pick');
 		Array.prototype.forEach.call(picks, function (box) {
 			var filter = box.querySelector('.bspu-filter');
@@ -418,6 +482,8 @@ add_action( 'save_post_bespoke_popup', function ( $post_id ) {
 	update_post_meta( $post_id, '_bespoke_popup_where', array_values( array_intersect( array_map( 'strval', $where ), array_keys( bespoke_popup_places() ) ) ) );
 	update_post_meta( $post_id, '_bespoke_popup_also', $ids( 'bespoke_popup_also' ) );
 	update_post_meta( $post_id, '_bespoke_popup_never', $ids( 'bespoke_popup_never' ) );
+	$image = absint( $in['bespoke_popup_image'] ?? 0 );
+	update_post_meta( $post_id, '_bespoke_popup_image', ( $image && wp_attachment_is_image( $image ) ) ? $image : 0 );
 } );
 
 /* Empty the page caches after a published pop-up changes, is binned or comes back. */
@@ -513,7 +579,7 @@ function bespoke_popups_for_this_page() {
 		if ( $end && $now >= $end ) {
 			continue;
 		}
-		if ( '' === trim( $p['heading'] ) && '' === trim( wp_strip_all_tags( $p['message'] ) ) ) {
+		if ( bespoke_popup_is_empty( $p ) ) {
 			continue;
 		}
 		if ( bespoke_popup_on_this_page( $p ) ) {
@@ -533,7 +599,15 @@ add_action( 'wp_footer', function () {
 		return;
 	}
 	foreach ( $list as $p ) {
-		$key    = 'bespokePopup-' . $p['id'] . '-' . substr( md5( $p['heading'] . '|' . $p['message'] . '|' . $p['button'] . '|' . $p['link'] ), 0, 10 );
+		$key    = 'bespokePopup-' . $p['id'] . '-' . substr( md5( $p['heading'] . '|' . $p['message'] . '|' . $p['button'] . '|' . $p['link'] . '|' . $p['image'] ), 0, 10 );
+		// Lazy: a pop-up that never opens never downloads its picture. The
+		// width and height it carries keep the space while it arrives.
+		$img    = $p['image'] ? wp_get_attachment_image( $p['image'], 'large', false, [
+			'class'    => 'bespoke-popup__img',
+			'loading'  => 'lazy',
+			'decoding' => 'async',
+			'sizes'    => '(max-width: 480px) 88vw, 390px',
+		] ) : '';
 		$start  = bespoke_popup_ts( $p['start'] );
 		$end    = bespoke_popup_ts( $p['end'] );
 		$button = '' !== trim( $p['button'] ) ? $p['button'] : __( 'OK, got it', 'bespoke-customiser' );
@@ -546,6 +620,13 @@ add_action( 'wp_footer', function () {
 				<button type="button" class="bespoke-popup__x" data-close aria-label="<?php esc_attr_e( 'Close', 'bespoke-customiser' ); ?>">&times;</button>
 				<?php if ( 'test' === $p['mode'] ) : ?>
 					<p class="bespoke-popup__test">Only you can see this (testing)</p>
+				<?php endif; ?>
+				<?php if ( $img ) : ?>
+					<?php if ( '' !== $p['link'] ) : ?>
+						<a class="bespoke-popup__imglink" href="<?php echo esc_url( $p['link'] ); ?>" data-go><?php echo $img; // phpcs:ignore WordPress.Security.EscapeOutput -- built by wp_get_attachment_image ?></a>
+					<?php else : ?>
+						<?php echo $img; // phpcs:ignore WordPress.Security.EscapeOutput -- built by wp_get_attachment_image ?>
+					<?php endif; ?>
 				<?php endif; ?>
 				<?php if ( '' !== trim( $p['heading'] ) ) : ?>
 					<h2 id="<?php echo esc_attr( $tid ); ?>" class="bespoke-popup__title"><?php echo esc_html( $p['heading'] ); ?></h2>
@@ -565,12 +646,15 @@ add_action( 'wp_footer', function () {
 		.bespoke-popup{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;}
 		.bespoke-popup[hidden]{display:none !important;}
 		.bespoke-popup__backdrop{position:absolute;inset:0;background:rgba(0,0,0,.72);}
-		.bespoke-popup__card{position:relative;max-width:440px;width:100%;max-height:calc(100vh - 40px);overflow:auto;background:#0E0E10;color:#F5F5F0;border:1px solid #5DCAA5;border-radius:14px;padding:30px 26px 24px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6);}
+		.bespoke-popup__card{position:relative;box-sizing:border-box;max-width:440px;width:100%;max-height:calc(100vh - 40px);overflow:auto;background:#0E0E10;color:#F5F5F0;border:1px solid #5DCAA5;border-radius:14px;padding:30px 26px 24px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6);}
 		.bespoke-popup__test{margin:-12px 0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#F5C451;}
 		.bespoke-popup__title{font-family:'Anton',Impact,sans-serif;font-weight:400;font-size:30px;line-height:1.1;letter-spacing:.02em;text-transform:uppercase;color:#5DCAA5;margin:0 0 14px;}
 		.bespoke-popup__text{font-size:16px;line-height:1.55;color:#F5F5F0;}
 		.bespoke-popup__text p{margin:0 0 12px;color:inherit;}
 		.bespoke-popup__text a{color:#5DCAA5;text-decoration:underline;}
+		.bespoke-popup__imglink{display:block;}
+		.bespoke-popup__img{display:block;width:auto;height:auto;max-width:100%;max-height:45vh;margin:0 auto 18px;border-radius:8px;}
+		.bespoke-popup__text:empty{display:none;}
 		.bespoke-popup__ok{display:inline-block;margin-top:10px;min-width:160px;padding:13px 26px;border:0;border-radius:999px;background:#5DCAA5;color:#0E0E10 !important;font-weight:700;font-size:15px;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;text-decoration:none !important;cursor:pointer;}
 		.bespoke-popup__ok:hover,.bespoke-popup__ok:focus-visible{background:#7DDCBB;outline:2px solid #F5F5F0;outline-offset:2px;}
 		.bespoke-popup__x{position:absolute;top:8px;right:10px;width:36px;height:36px;padding:0;border:0;background:none;color:#F5F5F0;font-size:28px;line-height:36px;cursor:pointer;opacity:.75;}
@@ -607,8 +691,8 @@ add_action( 'wp_footer', function () {
 			function onKey(e) { if (e.key === 'Escape' || e.key === 'Esc') close(); }
 			var closers = box.querySelectorAll('[data-close]');
 			for (var j = 0; j < closers.length; j++) closers[j].addEventListener('click', close);
-			var go = box.querySelector('[data-go]');
-			if (go) go.addEventListener('click', remember);
+			var goes = box.querySelectorAll('[data-go]');
+			for (var k = 0; k < goes.length; k++) goes[k].addEventListener('click', remember);
 			box.hidden = false;
 			document.addEventListener('keydown', onKey);
 			var ok = box.querySelector('.bespoke-popup__ok');
