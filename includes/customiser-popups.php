@@ -1,0 +1,620 @@
+<?php
+/**
+ * BEspoke Sport — Pop-ups: as many as you like, each with its own wording,
+ * its own pages and its own start and stop times.
+ *
+ * Made 16 Dec 2026 (Nick): a pop-up on the home page and every product
+ * except the boot stickers saying tomorrow is the last dispatch day, then,
+ * once that has passed, different wording saying local orders are still
+ * being taken. Two pop-ups with back-to-back times do exactly that.
+ *
+ * Admin: Pop-ups (left-hand menu). Each pop-up has
+ *  - Show it: Off / Only me (testing) / On: everyone.
+ *  - Heading, message, button wording and an optional button link.
+ *  - Start showing / Stop showing: a date and time each, both optional.
+ *  - Where: every page, home page, product pages, shop and category pages,
+ *    basket, checkout; plus "also on these" and "never on these" lists of
+ *    products, pages and blog posts.
+ *
+ * Page caching: SiteGround hands logged-out visitors a saved copy of each
+ * page. So every pop-up that hasn't ended goes into the page with its times,
+ * and the visitor's browser decides which one is on right now: a saved copy
+ * swaps wording at the right minute without anyone purging. Saving, binning
+ * or restoring a pop-up empties the caches as well, because SiteGround
+ * doesn't purge by itself for a hidden post type like this one.
+ *
+ * One pop-up per page view: the newest one that is on. Closing it keeps it
+ * closed until the browser is closed; changing its wording shows it again.
+ * "Only me" pop-ups show on every page load so they can be checked. On the
+ * boot stickers page, if that page's own notice (customiser-boot-notice.php)
+ * is showing, no pop-up is put on top of it.
+ *
+ * File location: /wp-content/plugins/bespoke-customiser/includes/customiser-popups.php
+ * Included by:   bespoke-customiser.php (main plugin bootstrap)
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/** The places a pop-up can be ticked to show. */
+function bespoke_popup_places() {
+	return [
+		'all'      => __( 'Every page', 'bespoke-customiser' ),
+		'home'     => __( 'Home page', 'bespoke-customiser' ),
+		'products' => __( 'All product pages', 'bespoke-customiser' ),
+		'shop'     => __( 'Shop and category pages', 'bespoke-customiser' ),
+		'basket'   => __( 'Basket', 'bespoke-customiser' ),
+		'checkout' => __( 'Checkout', 'bespoke-customiser' ),
+	];
+}
+
+/* =========================================================================
+   1. THE POP-UP POST TYPE (admin only)
+   ========================================================================= */
+
+add_action( 'init', function () {
+	register_post_type( 'bespoke_popup', [
+		'labels'          => [
+			'name'               => 'Pop-ups',
+			'singular_name'      => 'Pop-up',
+			'add_new'            => 'Add new pop-up',
+			'add_new_item'       => 'Add new pop-up',
+			'edit_item'          => 'Edit pop-up',
+			'new_item'           => 'New pop-up',
+			'search_items'       => 'Search pop-ups',
+			'not_found'          => 'No pop-ups yet',
+			'not_found_in_trash' => 'No pop-ups in the bin',
+			'all_items'          => 'All pop-ups',
+			'menu_name'          => 'Pop-ups',
+		],
+		'public'          => false,
+		'show_ui'         => true,
+		'show_in_menu'    => true,
+		'show_in_rest'    => false,
+		'supports'        => [ 'title' ],
+		'menu_icon'       => 'dashicons-megaphone',
+		'menu_position'   => 58,
+		// Admins only: a pop-up's wording goes on every page it is set for.
+		'capability_type' => 'post',
+		'capabilities'    => array_fill_keys( [
+			'edit_posts', 'edit_others_posts', 'edit_published_posts', 'edit_private_posts',
+			'publish_posts', 'read_private_posts', 'create_posts',
+			'delete_posts', 'delete_others_posts', 'delete_published_posts', 'delete_private_posts',
+		], 'manage_options' ),
+		'map_meta_cap'    => true,
+	] );
+} );
+
+add_filter( 'enter_title_here', function ( $text, $post ) {
+	return ( $post && 'bespoke_popup' === $post->post_type )
+		? 'A name for you, e.g. Last dispatch day (visitors never see this)'
+		: $text;
+}, 10, 2 );
+
+/* =========================================================================
+   2. READING A POP-UP
+   ========================================================================= */
+
+/** Everything about one pop-up, tidied. */
+function bespoke_popup_get( $id ) {
+	$list = function ( $key ) use ( $id ) {
+		$v = get_post_meta( $id, $key, true );
+		return is_array( $v ) ? array_values( array_filter( array_map( 'absint', $v ) ) ) : [];
+	};
+	$where = get_post_meta( $id, '_bespoke_popup_where', true );
+	$mode  = (string) get_post_meta( $id, '_bespoke_popup_mode', true );
+	return [
+		'id'      => (int) $id,
+		'mode'    => in_array( $mode, [ 'off', 'test', 'on' ], true ) ? $mode : 'test',
+		'heading' => (string) get_post_meta( $id, '_bespoke_popup_heading', true ),
+		'message' => (string) get_post_meta( $id, '_bespoke_popup_message', true ),
+		'button'  => (string) get_post_meta( $id, '_bespoke_popup_button', true ),
+		'link'    => (string) get_post_meta( $id, '_bespoke_popup_link', true ),
+		'start'   => bespoke_popup_clean_time( get_post_meta( $id, '_bespoke_popup_start', true ) ),
+		'end'     => bespoke_popup_clean_time( get_post_meta( $id, '_bespoke_popup_end', true ) ),
+		'where'   => is_array( $where ) ? array_values( array_intersect( $where, array_keys( bespoke_popup_places() ) ) ) : [],
+		'also'    => $list( '_bespoke_popup_also' ),
+		'never'   => $list( '_bespoke_popup_never' ),
+	];
+}
+
+/** A date and time as "2026-12-17 23:59" (site time), or '' if empty or not a real time. */
+function bespoke_popup_clean_time( $raw ) {
+	$raw = trim( str_replace( 'T', ' ', (string) $raw ) );
+	if ( ! preg_match( '/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})(:\d{2})?$/', $raw, $m ) ) {
+		return '';
+	}
+	$d = DateTimeImmutable::createFromFormat( '!Y-m-d H:i', $m[1] . ' ' . $m[2], wp_timezone() );
+	return ( $d && $d->format( 'Y-m-d H:i' ) === $m[1] . ' ' . $m[2] ) ? $m[1] . ' ' . $m[2] : '';
+}
+
+/** A tidied time as a Unix timestamp, or 0. */
+function bespoke_popup_ts( $time ) {
+	if ( '' === $time ) {
+		return 0;
+	}
+	$d = DateTimeImmutable::createFromFormat( '!Y-m-d H:i', $time, wp_timezone() );
+	return $d ? $d->getTimestamp() : 0;
+}
+
+/** "Thu 17 Dec, 23:59" */
+function bespoke_popup_nice_time( $time ) {
+	$ts = bespoke_popup_ts( $time );
+	return $ts ? wp_date( 'D j M, H:i', $ts ) : '';
+}
+
+/** Where it is right now, in words: for the list and the top of the edit screen. */
+function bespoke_popup_status( $p ) {
+	if ( 'off' === $p['mode'] ) {
+		return 'Off';
+	}
+	$who   = 'test' === $p['mode'] ? 'Only you (testing)' : 'Everyone';
+	$now   = time();
+	$start = bespoke_popup_ts( $p['start'] );
+	$end   = bespoke_popup_ts( $p['end'] );
+	if ( $end && $now >= $end ) {
+		return 'Finished ' . bespoke_popup_nice_time( $p['end'] );
+	}
+	if ( $start && $now < $start ) {
+		return $who . ': starts ' . bespoke_popup_nice_time( $p['start'] ) . ( $end ? ', stops ' . bespoke_popup_nice_time( $p['end'] ) : '' );
+	}
+	return $who . ': showing now' . ( $end ? ', stops ' . bespoke_popup_nice_time( $p['end'] ) : '' );
+}
+
+/** Where it shows, in words. */
+function bespoke_popup_where_words( $p ) {
+	$places = bespoke_popup_places();
+	$bits   = [];
+	foreach ( $p['where'] as $w ) {
+		$bits[] = $places[ $w ];
+	}
+	$name = function ( $id ) {
+		$t = get_the_title( $id );
+		return '' !== $t ? $t : '#' . $id;
+	};
+	if ( $p['also'] ) {
+		$bits[] = 'also ' . implode( ', ', array_map( $name, $p['also'] ) );
+	}
+	$out = $bits ? implode( '; ', $bits ) : 'Nowhere yet';
+	if ( $p['never'] ) {
+		$out .= ' (never on ' . implode( ', ', array_map( $name, $p['never'] ) ) . ')';
+	}
+	return $out;
+}
+
+/* =========================================================================
+   3. THE EDIT SCREEN
+   ========================================================================= */
+
+add_action( 'add_meta_boxes_bespoke_popup', function () {
+	add_meta_box( 'bespoke_popup_box', 'Pop-up', 'bespoke_popup_box', 'bespoke_popup', 'normal', 'high' );
+} );
+
+/** Products, pages and blog posts for the "also" and "never" lists. */
+function bespoke_popup_pickable() {
+	$groups = [ 'product' => 'Products', 'page' => 'Pages', 'post' => 'Blog posts' ];
+	$out    = [];
+	foreach ( $groups as $type => $label ) {
+		$posts = get_posts( [
+			'post_type'        => $type,
+			'post_status'      => [ 'publish', 'private' ],
+			'numberposts'      => 500,
+			'orderby'          => 'title',
+			'order'            => 'ASC',
+			'no_found_rows'    => true,
+			'suppress_filters' => true,
+		] );
+		if ( $posts ) {
+			$out[ $label ] = $posts;
+		}
+	}
+	return $out;
+}
+
+function bespoke_popup_picker( $name, $chosen, $groups ) {
+	echo '<div class="bspu-pick">';
+	echo '<input type="search" class="bspu-filter" placeholder="Type to find a product, page or post">';
+	echo '<div class="bspu-chosen"></div>';
+	echo '<div class="bspu-list">';
+	foreach ( $groups as $label => $posts ) {
+		// Ticked ones first, so they are easy to see.
+		usort( $posts, function ( $a, $b ) use ( $chosen ) {
+			return (int) in_array( $b->ID, $chosen, true ) - (int) in_array( $a->ID, $chosen, true );
+		} );
+		echo '<p class="bspu-group">' . esc_html( $label ) . '</p>';
+		foreach ( $posts as $post ) {
+			$title = '' !== $post->post_title ? $post->post_title : '(no title) #' . $post->ID;
+			printf(
+				'<label><input type="checkbox" name="%1$s[]" value="%2$d"%3$s> %4$s%5$s</label>',
+				esc_attr( $name ),
+				(int) $post->ID,
+				checked( in_array( (int) $post->ID, $chosen, true ), true, false ),
+				esc_html( $title ),
+				'private' === $post->post_status ? ' <em>(private)</em>' : ''
+			);
+		}
+	}
+	echo '</div></div>';
+}
+
+function bespoke_popup_box( $post ) {
+	wp_nonce_field( 'bespoke_popup_save', 'bespoke_popup_nonce' );
+	$p      = bespoke_popup_get( $post->ID );
+	$fresh  = 'auto-draft' === $post->post_status;
+	$groups = bespoke_popup_pickable();
+	$zone   = wp_timezone_string();
+	$zone   = 'Europe/London' === $zone ? 'UK time' : $zone;
+	$warn   = [];
+	if ( ! $p['where'] && ! $p['also'] && ! $fresh ) {
+		$warn[] = 'This pop-up won’t show anywhere yet: tick at least one place under “Show it on”.';
+	}
+	if ( $p['start'] && $p['end'] && bespoke_popup_ts( $p['end'] ) <= bespoke_popup_ts( $p['start'] ) ) {
+		$warn[] = 'The stop time is before the start time, so it will never show.';
+	}
+	if ( ! $fresh && '' === trim( $p['heading'] ) && '' === trim( wp_strip_all_tags( $p['message'] ) ) ) {
+		$warn[] = 'It has no heading or message yet, so it won’t show.';
+	}
+	?>
+	<style>
+		#bespoke_popup_box .form-table th{width:170px;}
+		.bspu-now{margin:4px 0 14px;padding:10px 12px;background:#f0f6f3;border-left:4px solid #5DCAA5;font-size:14px;}
+		.bspu-warn{margin:4px 0 10px;padding:10px 12px;background:#fcf0f1;border-left:4px solid #d63638;}
+		.bspu-places label{display:inline-block;margin:0 18px 8px 0;}
+		.bspu-pick{max-width:560px;}
+		.bspu-filter{width:100%;margin-bottom:6px;}
+		.bspu-chosen{margin:0 0 6px;color:#2c3338;}
+		.bspu-chosen:empty{display:none;}
+		.bspu-list{max-height:230px;overflow:auto;border:1px solid #c3c4c7;background:#fff;padding:4px 10px;}
+		.bspu-list label{display:block;padding:3px 0;}
+		.bspu-group{margin:8px 0 2px;font-weight:600;color:#50575e;}
+		#bespoke_popup_box .description{max-width:560px;}
+	</style>
+	<?php if ( ! $fresh ) : ?>
+		<p class="bspu-now"><strong>Right now:</strong> <?php echo esc_html( bespoke_popup_status( $p ) ); ?>.<br>
+		<strong>Where:</strong> <?php echo esc_html( bespoke_popup_where_words( $p ) ); ?>.</p>
+	<?php endif; ?>
+	<?php foreach ( $warn as $w ) : ?>
+		<p class="bspu-warn"><?php echo esc_html( $w ); ?></p>
+	<?php endforeach; ?>
+	<table class="form-table" role="presentation">
+		<tr>
+			<th scope="row">Show it</th>
+			<td>
+				<?php
+				$modes = [
+					'off'  => 'Off',
+					'test' => 'Only me (testing): admins and shop managers only',
+					'on'   => 'On: everyone',
+				];
+				foreach ( $modes as $v => $label ) {
+					printf(
+						'<label style="display:block;margin-bottom:6px;"><input type="radio" name="bespoke_popup_mode" value="%1$s"%2$s> %3$s</label>',
+						esc_attr( $v ),
+						checked( $p['mode'], $v, false ),
+						esc_html( $label )
+					);
+				}
+				?>
+				<p class="description">Use “Only me” to check how it looks on the site first (log in, then visit a page it’s set for). Saving here also empties the site’s page cache, so you don’t need to purge it yourself.</p>
+			</td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="bspu-heading">Heading</label></th>
+			<td><input type="text" id="bspu-heading" name="bespoke_popup_heading" class="large-text" value="<?php echo esc_attr( $p['heading'] ); ?>" placeholder="e.g. Last orders for Christmas"></td>
+		</tr>
+		<tr>
+			<th scope="row">Message</th>
+			<td>
+				<?php
+				wp_editor( $p['message'], 'bespokepopupmessage', [
+					'textarea_name' => 'bespoke_popup_message',
+					'textarea_rows' => 6,
+					'teeny'         => true,
+					'media_buttons' => false,
+				] );
+				?>
+			</td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="bspu-button">Button wording</label></th>
+			<td><input type="text" id="bspu-button" name="bespoke_popup_button" class="regular-text" value="<?php echo esc_attr( $p['button'] ); ?>" placeholder="OK, got it">
+				<p class="description">Leave empty for “OK, got it”.</p></td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="bspu-link">Button goes to</label></th>
+			<td><input type="url" id="bspu-link" name="bespoke_popup_link" class="large-text" value="<?php echo esc_attr( $p['link'] ); ?>" placeholder="https://bespokesport.uk/contact/">
+				<p class="description">Optional. Leave empty and the button just closes the pop-up.</p></td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="bspu-start">Start showing</label></th>
+			<td><input type="datetime-local" id="bspu-start" name="bespoke_popup_start" value="<?php echo esc_attr( str_replace( ' ', 'T', $p['start'] ) ); ?>">
+				<p class="description">Leave empty to start straight away. <?php echo esc_html( $zone ); ?>.</p></td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="bspu-end">Stop showing</label></th>
+			<td><input type="datetime-local" id="bspu-end" name="bespoke_popup_end" value="<?php echo esc_attr( str_replace( ' ', 'T', $p['end'] ) ); ?>">
+				<p class="description">It disappears by itself at this time, even if left on. Leave empty to keep it until you switch it off. To swap one pop-up for another, give the second one the same start time as the first one’s stop time.</p></td>
+		</tr>
+		<tr>
+			<th scope="row">Show it on</th>
+			<td class="bspu-places">
+				<?php
+				foreach ( bespoke_popup_places() as $v => $label ) {
+					printf(
+						'<label><input type="checkbox" name="bespoke_popup_where[]" value="%1$s"%2$s> %3$s</label>',
+						esc_attr( $v ),
+						checked( in_array( $v, $p['where'], true ), true, false ),
+						esc_html( $label )
+					);
+				}
+				?>
+			</td>
+		</tr>
+		<tr>
+			<th scope="row">Also on these</th>
+			<td><?php bespoke_popup_picker( 'bespoke_popup_also', $p['also'], $groups ); ?>
+				<p class="description">Optional: single products, pages or blog posts to add.</p></td>
+		</tr>
+		<tr>
+			<th scope="row">Never on these</th>
+			<td><?php bespoke_popup_picker( 'bespoke_popup_never', $p['never'], $groups ); ?>
+				<p class="description">Optional: for example the boot stickers page, which has its own pop-up.</p></td>
+		</tr>
+	</table>
+	<script>
+	(function () {
+		var picks = document.querySelectorAll('#bespoke_popup_box .bspu-pick');
+		Array.prototype.forEach.call(picks, function (box) {
+			var filter = box.querySelector('.bspu-filter');
+			var chosen = box.querySelector('.bspu-chosen');
+			var labels = box.querySelectorAll('.bspu-list label');
+			function showChosen() {
+				var names = [];
+				Array.prototype.forEach.call(labels, function (l) {
+					if (l.querySelector('input').checked) names.push(l.textContent.trim());
+				});
+				chosen.textContent = names.length ? 'Ticked: ' + names.join(', ') : '';
+			}
+			filter.addEventListener('input', function () {
+				var q = filter.value.trim().toLowerCase();
+				Array.prototype.forEach.call(labels, function (l) {
+					l.style.display = !q || l.textContent.toLowerCase().indexOf(q) > -1 ? '' : 'none';
+				});
+			});
+			// Enter in the search box would save the whole pop-up.
+			filter.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+			box.addEventListener('change', showChosen);
+			showChosen();
+		});
+	})();
+	</script>
+	<?php
+}
+
+add_action( 'save_post_bespoke_popup', function ( $post_id ) {
+	if ( ! isset( $_POST['bespoke_popup_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['bespoke_popup_nonce'] ) ), 'bespoke_popup_save' ) ) {
+		return;
+	}
+	if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+		return;
+	}
+	if ( ! current_user_can( 'edit_post', $post_id ) ) {
+		return;
+	}
+	$in   = wp_unslash( $_POST );
+	$ids  = function ( $key ) use ( $in ) {
+		$v = isset( $in[ $key ] ) && is_array( $in[ $key ] ) ? $in[ $key ] : [];
+		$v = array_filter( array_map( 'strval', $v ), 'ctype_digit' ); // whole numbers only
+		return array_values( array_unique( array_filter( array_map( 'absint', $v ) ) ) );
+	};
+	$mode  = isset( $in['bespoke_popup_mode'] ) ? (string) $in['bespoke_popup_mode'] : '';
+	$where = isset( $in['bespoke_popup_where'] ) && is_array( $in['bespoke_popup_where'] ) ? $in['bespoke_popup_where'] : [];
+	update_post_meta( $post_id, '_bespoke_popup_mode', in_array( $mode, [ 'off', 'test', 'on' ], true ) ? $mode : 'test' );
+	update_post_meta( $post_id, '_bespoke_popup_heading', sanitize_text_field( $in['bespoke_popup_heading'] ?? '' ) );
+	update_post_meta( $post_id, '_bespoke_popup_message', wp_kses_post( trim( (string) ( $in['bespoke_popup_message'] ?? '' ) ) ) );
+	update_post_meta( $post_id, '_bespoke_popup_button', sanitize_text_field( $in['bespoke_popup_button'] ?? '' ) );
+	update_post_meta( $post_id, '_bespoke_popup_link', esc_url_raw( trim( (string) ( $in['bespoke_popup_link'] ?? '' ) ) ) );
+	update_post_meta( $post_id, '_bespoke_popup_start', bespoke_popup_clean_time( $in['bespoke_popup_start'] ?? '' ) );
+	update_post_meta( $post_id, '_bespoke_popup_end', bespoke_popup_clean_time( $in['bespoke_popup_end'] ?? '' ) );
+	update_post_meta( $post_id, '_bespoke_popup_where', array_values( array_intersect( array_map( 'strval', $where ), array_keys( bespoke_popup_places() ) ) ) );
+	update_post_meta( $post_id, '_bespoke_popup_also', $ids( 'bespoke_popup_also' ) );
+	update_post_meta( $post_id, '_bespoke_popup_never', $ids( 'bespoke_popup_never' ) );
+} );
+
+/* Empty the page caches after a published pop-up changes, is binned or comes back. */
+add_action( 'transition_post_status', function ( $new, $old, $post ) {
+	if ( 'bespoke_popup' !== $post->post_type || ( 'publish' !== $new && 'publish' !== $old ) ) {
+		return;
+	}
+	static $queued = false;
+	if ( $queued ) {
+		return;
+	}
+	$queued = true;
+	// At the very end, after the pop-up's settings are saved.
+	add_action( 'shutdown', function () {
+		if ( function_exists( 'bespoke_launch_purge_caches' ) ) {
+			bespoke_launch_purge_caches();
+		} elseif ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+			sg_cachepress_purge_cache();
+		}
+	} );
+}, 10, 3 );
+
+/* The list of pop-ups: what each one is doing. */
+add_filter( 'manage_bespoke_popup_posts_columns', function ( $cols ) {
+	return [
+		'cb'         => $cols['cb'] ?? '',
+		'title'      => 'Name',
+		'bspu_now'   => 'Right now',
+		'bspu_where' => 'Where',
+	];
+} );
+
+add_action( 'manage_bespoke_popup_posts_custom_column', function ( $col, $id ) {
+	$p = bespoke_popup_get( $id );
+	if ( 'bspu_now' === $col ) {
+		echo esc_html( bespoke_popup_status( $p ) );
+	} elseif ( 'bspu_where' === $col ) {
+		echo esc_html( bespoke_popup_where_words( $p ) );
+	}
+}, 10, 2 );
+
+/* =========================================================================
+   4. ON THE SITE
+   ========================================================================= */
+
+/** Does this page match a pop-up's places and lists? */
+function bespoke_popup_on_this_page( $p ) {
+	$obj = get_queried_object();
+	$id  = ( $obj instanceof WP_Post ) ? (int) $obj->ID : 0;
+	$wc  = function_exists( 'is_woocommerce' );
+	if ( $wc && is_shop() && function_exists( 'wc_get_page_id' ) ) {
+		$id = (int) wc_get_page_id( 'shop' );
+	}
+	if ( $id && in_array( $id, $p['never'], true ) ) {
+		return false;
+	}
+	if ( $id && in_array( $id, $p['also'], true ) ) {
+		return true;
+	}
+	foreach ( $p['where'] as $w ) {
+		if ( 'all' === $w
+			|| ( 'home' === $w && is_front_page() )
+			|| ( 'products' === $w && $wc && is_product() )
+			|| ( 'shop' === $w && $wc && ( is_shop() || is_product_taxonomy() ) )
+			|| ( 'basket' === $w && $wc && is_cart() )
+			|| ( 'checkout' === $w && $wc && is_checkout() && ! is_wc_endpoint_url( 'order-received' ) ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/** The pop-ups that could show on this page, newest first, not yet finished. */
+function bespoke_popups_for_this_page() {
+	$posts = get_posts( [
+		'post_type'        => 'bespoke_popup',
+		'post_status'      => 'publish',
+		'numberposts'      => 50,
+		'orderby'          => 'date',
+		'order'            => 'DESC',
+		'no_found_rows'    => true,
+		'suppress_filters' => true,
+	] );
+	$staff = current_user_can( 'manage_woocommerce' );
+	$now   = time();
+	$out   = [];
+	foreach ( $posts as $post ) {
+		$p = bespoke_popup_get( $post->ID );
+		if ( 'off' === $p['mode'] || ( 'test' === $p['mode'] && ! $staff ) ) {
+			continue;
+		}
+		$end = bespoke_popup_ts( $p['end'] );
+		if ( $end && $now >= $end ) {
+			continue;
+		}
+		if ( '' === trim( $p['heading'] ) && '' === trim( wp_strip_all_tags( $p['message'] ) ) ) {
+			continue;
+		}
+		if ( bespoke_popup_on_this_page( $p ) ) {
+			$out[] = $p;
+		}
+	}
+	return $out;
+}
+
+add_action( 'wp_footer', function () {
+	// Not inside the Elementor editor or the Customizer.
+	if ( is_admin() || ( function_exists( 'is_customize_preview' ) && is_customize_preview() ) || isset( $_GET['elementor-preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+		return;
+	}
+	$list = bespoke_popups_for_this_page();
+	if ( ! $list ) {
+		return;
+	}
+	foreach ( $list as $p ) {
+		$key    = 'bespokePopup-' . $p['id'] . '-' . substr( md5( $p['heading'] . '|' . $p['message'] . '|' . $p['button'] . '|' . $p['link'] ), 0, 10 );
+		$start  = bespoke_popup_ts( $p['start'] );
+		$end    = bespoke_popup_ts( $p['end'] );
+		$button = '' !== trim( $p['button'] ) ? $p['button'] : __( 'OK, got it', 'bespoke-customiser' );
+		$tid    = 'bespoke-popup-title-' . $p['id'];
+		$xid    = 'bespoke-popup-text-' . $p['id'];
+		?>
+		<div class="bespoke-popup" hidden data-key="<?php echo esc_attr( $key ); ?>" data-start="<?php echo esc_attr( $start ? $start * 1000 : '' ); ?>" data-end="<?php echo esc_attr( $end ? $end * 1000 : '' ); ?>"<?php echo 'test' === $p['mode'] ? ' data-test="1"' : ''; ?>>
+			<div class="bespoke-popup__backdrop" data-close></div>
+			<div class="bespoke-popup__card" role="dialog" aria-modal="true"<?php echo '' !== trim( $p['heading'] ) ? ' aria-labelledby="' . esc_attr( $tid ) . '"' : ''; ?> aria-describedby="<?php echo esc_attr( $xid ); ?>">
+				<button type="button" class="bespoke-popup__x" data-close aria-label="<?php esc_attr_e( 'Close', 'bespoke-customiser' ); ?>">&times;</button>
+				<?php if ( 'test' === $p['mode'] ) : ?>
+					<p class="bespoke-popup__test">Only you can see this (testing)</p>
+				<?php endif; ?>
+				<?php if ( '' !== trim( $p['heading'] ) ) : ?>
+					<h2 id="<?php echo esc_attr( $tid ); ?>" class="bespoke-popup__title"><?php echo esc_html( $p['heading'] ); ?></h2>
+				<?php endif; ?>
+				<div id="<?php echo esc_attr( $xid ); ?>" class="bespoke-popup__text"><?php echo wp_kses_post( wpautop( $p['message'] ) ); ?></div>
+				<?php if ( '' !== $p['link'] ) : ?>
+					<a class="bespoke-popup__ok" href="<?php echo esc_url( $p['link'] ); ?>" data-go><?php echo esc_html( $button ); ?></a>
+				<?php else : ?>
+					<button type="button" class="bespoke-popup__ok" data-close><?php echo esc_html( $button ); ?></button>
+				<?php endif; ?>
+			</div>
+		</div>
+		<?php
+	}
+	?>
+	<style>
+		.bespoke-popup{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;}
+		.bespoke-popup[hidden]{display:none !important;}
+		.bespoke-popup__backdrop{position:absolute;inset:0;background:rgba(0,0,0,.72);}
+		.bespoke-popup__card{position:relative;max-width:440px;width:100%;max-height:calc(100vh - 40px);overflow:auto;background:#0E0E10;color:#F5F5F0;border:1px solid #5DCAA5;border-radius:14px;padding:30px 26px 24px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6);}
+		.bespoke-popup__test{margin:-12px 0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#F5C451;}
+		.bespoke-popup__title{font-family:'Anton',Impact,sans-serif;font-weight:400;font-size:30px;line-height:1.1;letter-spacing:.02em;text-transform:uppercase;color:#5DCAA5;margin:0 0 14px;}
+		.bespoke-popup__text{font-size:16px;line-height:1.55;color:#F5F5F0;}
+		.bespoke-popup__text p{margin:0 0 12px;color:inherit;}
+		.bespoke-popup__text a{color:#5DCAA5;text-decoration:underline;}
+		.bespoke-popup__ok{display:inline-block;margin-top:10px;min-width:160px;padding:13px 26px;border:0;border-radius:999px;background:#5DCAA5;color:#0E0E10 !important;font-weight:700;font-size:15px;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;text-decoration:none !important;cursor:pointer;}
+		.bespoke-popup__ok:hover,.bespoke-popup__ok:focus-visible{background:#7DDCBB;outline:2px solid #F5F5F0;outline-offset:2px;}
+		.bespoke-popup__x{position:absolute;top:8px;right:10px;width:36px;height:36px;padding:0;border:0;background:none;color:#F5F5F0;font-size:28px;line-height:36px;cursor:pointer;opacity:.75;}
+		.bespoke-popup__x:hover,.bespoke-popup__x:focus-visible{opacity:1;color:#5DCAA5;background:none;}
+	</style>
+	<script>
+	(function () {
+		// The boot stickers page's own notice comes first.
+		var boot = document.getElementById('bespoke-boot-notice');
+		if (boot && !boot.hidden) return;
+		var boxes = document.querySelectorAll('.bespoke-popup');
+		var now = Date.now();
+		for (var i = 0; i < boxes.length; i++) {
+			var box = boxes[i];
+			var start = +box.getAttribute('data-start') || 0;
+			var end = +box.getAttribute('data-end') || 0;
+			// A saved copy of the page holds every pop-up that hadn't finished: pick by the clock now.
+			if ((start && now < start) || (end && now >= end)) continue;
+			var test = box.getAttribute('data-test') === '1';
+			var key = box.getAttribute('data-key');
+			if (!test) { try { if (sessionStorage.getItem(key)) continue; } catch (e) {} }
+			show(box, key, test);
+			return;
+		}
+		function show(box, key, test) {
+			var before = document.activeElement;
+			function remember() { if (!test) { try { sessionStorage.setItem(key, '1'); } catch (e) {} } }
+			function close() {
+				box.hidden = true;
+				remember();
+				document.removeEventListener('keydown', onKey);
+				if (before && before.focus) before.focus();
+			}
+			function onKey(e) { if (e.key === 'Escape' || e.key === 'Esc') close(); }
+			var closers = box.querySelectorAll('[data-close]');
+			for (var j = 0; j < closers.length; j++) closers[j].addEventListener('click', close);
+			var go = box.querySelector('[data-go]');
+			if (go) go.addEventListener('click', remember);
+			box.hidden = false;
+			document.addEventListener('keydown', onKey);
+			var ok = box.querySelector('.bespoke-popup__ok');
+			if (ok) ok.focus();
+		}
+	})();
+	</script>
+	<?php
+}, 60 );
