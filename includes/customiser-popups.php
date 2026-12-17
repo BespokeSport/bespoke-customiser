@@ -36,6 +36,10 @@
  *
  * One pop-up per page view: the newest one that is on. Closing it keeps it
  * closed until the browser is closed; changing its wording shows it again.
+ * "Show it again on a product page" (1.5.48, on unless unticked; Nick: people
+ * close things without reading): closed on the page they arrived on, it
+ * shows once more on the first product page they open. Arriving on a
+ * product page counts as both, so they see it once.
  * "Only me" pop-ups show on every page load so they can be checked. On the
  * boot stickers page, if that page's own notice (customiser-boot-notice.php)
  * is showing, no pop-up is put on top of it.
@@ -128,6 +132,8 @@ function bespoke_popup_get( $id ) {
 		'also'    => $list( '_bespoke_popup_also' ),
 		'never'   => $list( '_bespoke_popup_never' ),
 		'image'   => absint( get_post_meta( $id, '_bespoke_popup_image', true ) ),
+		// On unless switched off: pop-ups saved before 1.5.48 have no setting yet.
+		'again'   => '0' !== (string) get_post_meta( $id, '_bespoke_popup_again', true ),
 	];
 }
 
@@ -530,6 +536,11 @@ function bespoke_popup_box( $post ) {
 			</td>
 		</tr>
 		<tr>
+			<th scope="row">Show it again</th>
+			<td><label><input type="checkbox" name="bespoke_popup_again" value="1"<?php checked( $p['again'] ); ?>> Show it once more on the first product page they open</label>
+				<p class="description">People often close pop-ups without reading them. With this ticked, it shows when they arrive, and once more when they open a product page. If they arrive on a product page, they see it once. Only works if it’s set to show on product pages.</p></td>
+		</tr>
+		<tr>
 			<th scope="row">Also on these</th>
 			<td><?php bespoke_popup_picker( 'bespoke_popup_also', $p['also'], $groups ); ?>
 				<p class="description">Optional: single products, pages or blog posts to add.</p></td>
@@ -642,6 +653,7 @@ add_action( 'save_post_bespoke_popup', function ( $post_id ) {
 	update_post_meta( $post_id, '_bespoke_popup_where', array_values( array_intersect( array_map( 'strval', $where ), array_keys( bespoke_popup_places() ) ) ) );
 	update_post_meta( $post_id, '_bespoke_popup_also', $ids( 'bespoke_popup_also' ) );
 	update_post_meta( $post_id, '_bespoke_popup_never', $ids( 'bespoke_popup_never' ) );
+	update_post_meta( $post_id, '_bespoke_popup_again', empty( $in['bespoke_popup_again'] ) ? '0' : '1' );
 	$image = absint( $in['bespoke_popup_image'] ?? 0 );
 	update_post_meta( $post_id, '_bespoke_popup_image', bespoke_popup_media_ok( $image ) ? $image : 0 );
 } );
@@ -758,6 +770,7 @@ add_action( 'wp_footer', function () {
 	if ( ! $list ) {
 		return;
 	}
+	$is_product = function_exists( 'is_product' ) && is_product();
 	foreach ( $list as $p ) {
 		// The second button only joins the key when it is there, so pop-ups
 		// already closed before 1.5.47 stay closed.
@@ -771,7 +784,7 @@ add_action( 'wp_footer', function () {
 		$tid  = 'bespoke-popup-title-' . $p['id'];
 		$xid    = 'bespoke-popup-text-' . $p['id'];
 		?>
-		<div class="bespoke-popup" hidden data-key="<?php echo esc_attr( $key ); ?>" data-start="<?php echo esc_attr( $start ? $start * 1000 : '' ); ?>" data-end="<?php echo esc_attr( $end ? $end * 1000 : '' ); ?>"<?php echo 'test' === $p['mode'] ? ' data-test="1"' : ''; ?>>
+		<div class="bespoke-popup" hidden data-key="<?php echo esc_attr( $key ); ?>" data-start="<?php echo esc_attr( $start ? $start * 1000 : '' ); ?>" data-end="<?php echo esc_attr( $end ? $end * 1000 : '' ); ?>"<?php echo 'test' === $p['mode'] ? ' data-test="1"' : ''; ?><?php echo $p['again'] ? ' data-again="1"' : ''; ?><?php echo $is_product ? ' data-product="1"' : ''; ?>>
 			<div class="bespoke-popup__backdrop" data-close></div>
 			<?php
 			$words = '' !== trim( $p['heading'] ) || '' !== trim( wp_strip_all_tags( $p['message'] ) );
@@ -859,13 +872,20 @@ add_action( 'wp_footer', function () {
 			if ((start && now < start) || (end && now >= end)) continue;
 			var test = box.getAttribute('data-test') === '1';
 			var key = box.getAttribute('data-key');
-			if (!test) { try { if (sessionStorage.getItem(key)) continue; } catch (e) {} }
-			show(box, key, test);
+			// Closed once ('1'): show again on a product page if it's set to. Done ('2'): not again.
+			var again = box.getAttribute('data-again') === '1';
+			var product = box.getAttribute('data-product') === '1';
+			if (!test) {
+				var seen = '';
+				try { seen = sessionStorage.getItem(key) || ''; } catch (e) {}
+				if (seen === '2' || (seen && !(again && product))) continue;
+			}
+			show(box, key, test, (product || !again) ? '2' : '1');
 			return;
 		}
-		function show(box, key, test) {
+		function show(box, key, test, done) {
 			var before = document.activeElement;
-			function remember() { if (!test) { try { sessionStorage.setItem(key, '1'); } catch (e) {} } }
+			function remember() { if (!test) { try { sessionStorage.setItem(key, done); } catch (e) {} } }
 			var vids = box.querySelectorAll('video');
 			function close() {
 				box.hidden = true;
