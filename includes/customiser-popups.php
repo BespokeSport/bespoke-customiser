@@ -11,6 +11,10 @@
  * Admin: Pop-ups (left-hand menu). Each pop-up has
  *  - Show it: Off / Only me (testing) / On: everyone.
  *  - Heading, message, button wording and an optional button link.
+ *  - A second button (1.5.47, Nick: for when he gives Facebook and
+ *    Instagram links). It only shows when it has a link. Facebook and
+ *    Instagram links get their logo on the button by themselves, and links
+ *    to other websites open in a new tab and close the pop-up behind them.
  *  - Or a video instead (1.5.46, Nick: easier to make than GIFs): MP4,
  *    WebM or MOV, playing silently on a loop. It only downloads when its
  *    pop-up opens; people who ask for less motion get a still with a
@@ -116,7 +120,9 @@ function bespoke_popup_get( $id ) {
 		'message' => (string) get_post_meta( $id, '_bespoke_popup_message', true ),
 		'button'  => (string) get_post_meta( $id, '_bespoke_popup_button', true ),
 		'link'    => (string) get_post_meta( $id, '_bespoke_popup_link', true ),
-		'start'   => bespoke_popup_clean_time( get_post_meta( $id, '_bespoke_popup_start', true ) ),
+		'button2' => (string) get_post_meta( $id, '_bespoke_popup_button2', true ),
+		'link2'   => (string) get_post_meta( $id, '_bespoke_popup_link2', true ),
+		'start'  => bespoke_popup_clean_time( get_post_meta( $id, '_bespoke_popup_start', true ) ),
 		'end'     => bespoke_popup_clean_time( get_post_meta( $id, '_bespoke_popup_end', true ) ),
 		'where'   => is_array( $where ) ? array_values( array_intersect( $where, array_keys( bespoke_popup_places() ) ) ) : [],
 		'also'    => $list( '_bespoke_popup_also' ),
@@ -214,6 +220,61 @@ function bespoke_popup_media_html( $id, $admin = false ) {
 		. ( $w && $h ? ' style="--r:' . esc_attr( (string) round( $w / $h, 4 ) ) . '"' : '' )
 		. ( '' !== $label ? ' aria-label="' . esc_attr( $label ) . '"' : '' )
 		. '></video>';
+}
+
+/** A link's website, without "www." or "m.", or '' for a link on this site's own pages. */
+function bespoke_popup_host( $url ) {
+	$host = strtolower( (string) wp_parse_url( (string) $url, PHP_URL_HOST ) );
+	return preg_replace( '/^(www|m)\./', '', $host );
+}
+
+/** 'facebook' or 'instagram' for those links, otherwise ''. */
+function bespoke_popup_social( $url ) {
+	$host  = bespoke_popup_host( $url );
+	$is_on = function ( $sites ) use ( $host ) {
+		foreach ( $sites as $s ) {
+			if ( $host === $s || substr( $host, -strlen( '.' . $s ) ) === '.' . $s ) {
+				return true;
+			}
+		}
+		return false;
+	};
+	if ( '' === $host ) {
+		return '';
+	}
+	if ( $is_on( [ 'facebook.com', 'fb.com', 'fb.me' ] ) ) {
+		return 'facebook';
+	}
+	if ( $is_on( [ 'instagram.com', 'instagr.am' ] ) ) {
+		return 'instagram';
+	}
+	return '';
+}
+
+/** Does the link go to a different website from this one? */
+function bespoke_popup_is_external( $url ) {
+	$host = bespoke_popup_host( $url );
+	return '' !== $host && bespoke_popup_host( home_url( '/' ) ) !== $host;
+}
+
+/**
+ * One button. With no link it closes the pop-up. A link to another website
+ * opens in a new tab and closes the pop-up, so the shop is left tidy behind it.
+ */
+function bespoke_popup_button_html( $wording, $link, $fallback ) {
+	$social = bespoke_popup_social( $link );
+	$names  = [ 'facebook' => 'Facebook', 'instagram' => 'Instagram' ];
+	$words  = '' !== trim( $wording ) ? $wording : ( $social ? $names[ $social ] : $fallback );
+	$icons  = [
+		'facebook'  => '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>',
+		'instagram' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.6" cy="6.4" r="1.2" fill="currentColor" stroke="none"/></svg>',
+	];
+	$icon = $social ? '<span class="bespoke-popup__icon" aria-hidden="true">' . $icons[ $social ] . '</span>' : '';
+	if ( '' === $link ) {
+		return '<button type="button" class="bespoke-popup__ok" data-close>' . esc_html( $words ) . '</button>';
+	}
+	$away = bespoke_popup_is_external( $link ) ? ' target="_blank" rel="noopener" data-close' : ' data-go';
+	return '<a class="bespoke-popup__ok" href="' . esc_url( $link ) . '"' . $away . '>' . $icon . '<span>' . esc_html( $words ) . '</span></a>';
 }
 
 /** Where it is right now, in words: for the list and the top of the edit screen. */
@@ -335,8 +396,11 @@ function bespoke_popup_box( $post ) {
 	if ( ! $fresh && bespoke_popup_is_empty( $p ) ) {
 		$warn[] = 'It has no heading, message, picture or video yet, so it won’t show.';
 	}
+	if ( '' !== trim( $p['button2'] ) && '' === $p['link2'] ) {
+		$warn[] = 'Button 2 has wording but no link, so it won’t show. Add the link under “Button 2 goes to”.';
+	}
 	if ( bespoke_popup_is_video( $p['image'] ) ) {
-		$mb = bespoke_popup_video_mb( $p['image'] );
+		$mb =bespoke_popup_video_mb( $p['image'] );
 		if ( $mb > 8 ) {
 			$warn[] = 'The video is ' . $mb . ' MB, so it will be slow to start on phones. Try exporting it shorter or smaller, aiming for under 5 MB.';
 		}
@@ -414,20 +478,31 @@ function bespoke_popup_box( $post ) {
 				<div id="bspu-image-preview" class="bspu-image-preview"><?php echo $has_media ? bespoke_popup_media_html( $p['image'], true ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput ?></div>
 				<button type="button" class="button" id="bspu-image-choose"><?php echo $has_media ? 'Change' : 'Choose or upload a picture or video'; ?></button>
 				<button type="button" class="button-link" id="bspu-image-remove" style="margin-left:10px;color:#b32d2e;<?php echo $has_media ? '' : 'display:none;'; ?>">Remove</button>
-				<p class="description">Optional. It goes at the top of the pop-up, above the heading. Any shape works: tall ones are shrunk to fit the screen. If you fill in “Button goes to”, it links there too.</p>
+				<p class="description">Optional. It goes at the top of the pop-up, above the heading. Any shape works: tall ones are shrunk to fit the screen. If you fill in “Button 1 goes to”, it links there too.</p>
 				<p class="description"><strong>Pictures:</strong> people using screen readers hear the picture’s Alternative Text from the Media Library.</p>
 				<p class="description"><strong>Videos:</strong> MP4 works everywhere. It plays straight away, on a loop, with no sound. Keep it short and under about 5 MB so it starts quickly on phones. Screen readers read out the video’s Title from the Media Library.</p>
 			</td>
 		</tr>
 		<tr>
-			<th scope="row"><label for="bspu-button">Button wording</label></th>
+			<th scope="row"><label for="bspu-button">Button 1 wording</label></th>
 			<td><input type="text" id="bspu-button" name="bespoke_popup_button" class="regular-text" value="<?php echo esc_attr( $p['button'] ); ?>" placeholder="OK, got it">
 				<p class="description">Leave empty for “OK, got it”.</p></td>
 		</tr>
 		<tr>
-			<th scope="row"><label for="bspu-link">Button goes to</label></th>
+			<th scope="row"><label for="bspu-link">Button 1 goes to</label></th>
 			<td><input type="url" id="bspu-link" name="bespoke_popup_link" class="large-text" value="<?php echo esc_attr( $p['link'] ); ?>" placeholder="https://bespokesport.uk/contact/">
 				<p class="description">Optional. Leave empty and the button just closes the pop-up.</p></td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="bspu-button2">Button 2 wording</label></th>
+			<td><input type="text" id="bspu-button2" name="bespoke_popup_button2" class="regular-text" value="<?php echo esc_attr( $p['button2'] ); ?>" placeholder="e.g. Instagram">
+				<p class="description">Optional: a second button, next to the first one.</p></td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="bspu-link2">Button 2 goes to</label></th>
+			<td><input type="url" id="bspu-link2" name="bespoke_popup_link2" class="large-text" value="<?php echo esc_attr( $p['link2'] ); ?>" placeholder="https://www.instagram.com/…">
+				<p class="description">Button 2 only shows when it has a link here.</p>
+				<p class="description"><strong>Facebook and Instagram links</strong> (on either button) get the Facebook or Instagram logo on the button by themselves. Leave the wording empty and it says “Facebook” or “Instagram”. Links to other websites open in a new tab, so the shop stays open behind them.</p></td>
 		</tr>
 		<tr>
 			<th scope="row"><label for="bspu-start">Start showing</label></th>
@@ -560,6 +635,8 @@ add_action( 'save_post_bespoke_popup', function ( $post_id ) {
 	update_post_meta( $post_id, '_bespoke_popup_message', wp_kses_post( trim( (string) ( $in['bespoke_popup_message'] ?? '' ) ) ) );
 	update_post_meta( $post_id, '_bespoke_popup_button', sanitize_text_field( $in['bespoke_popup_button'] ?? '' ) );
 	update_post_meta( $post_id, '_bespoke_popup_link', esc_url_raw( trim( (string) ( $in['bespoke_popup_link'] ?? '' ) ) ) );
+	update_post_meta( $post_id, '_bespoke_popup_button2', sanitize_text_field( $in['bespoke_popup_button2'] ?? '' ) );
+	update_post_meta( $post_id, '_bespoke_popup_link2', esc_url_raw( trim( (string) ( $in['bespoke_popup_link2'] ?? '' ) ) ) );
 	update_post_meta( $post_id, '_bespoke_popup_start', bespoke_popup_clean_time( $in['bespoke_popup_start'] ?? '' ) );
 	update_post_meta( $post_id, '_bespoke_popup_end', bespoke_popup_clean_time( $in['bespoke_popup_end'] ?? '' ) );
 	update_post_meta( $post_id, '_bespoke_popup_where', array_values( array_intersect( array_map( 'strval', $where ), array_keys( bespoke_popup_places() ) ) ) );
@@ -682,14 +759,16 @@ add_action( 'wp_footer', function () {
 		return;
 	}
 	foreach ( $list as $p ) {
-		$key    = 'bespokePopup-' . $p['id'] . '-' . substr( md5( $p['heading'] . '|' . $p['message'] . '|' . $p['button'] . '|' . $p['link'] . '|' . $p['image'] ), 0, 10 );
+		// The second button only joins the key when it is there, so pop-ups
+		// already closed before 1.5.47 stay closed.
+		$key    = 'bespokePopup-' . $p['id'] . '-' . substr( md5( $p['heading'] . '|' . $p['message'] . '|' . $p['button'] . '|' . $p['link'] . '|' . $p['image'] . ( '' !== $p['link2'] ? '|' . $p['button2'] . '|' . $p['link2'] : '' ) ), 0, 10 );
 		// Lazy: a pop-up that never opens never downloads its picture or
 		// video. The size each carries keeps the space while it arrives.
 		$img    = bespoke_popup_media_html( $p['image'] );
 		$start  = bespoke_popup_ts( $p['start'] );
 		$end    = bespoke_popup_ts( $p['end'] );
-		$button = '' !== trim( $p['button'] ) ? $p['button'] : __( 'OK, got it', 'bespoke-customiser' );
-		$tid    = 'bespoke-popup-title-' . $p['id'];
+		$two    = '' !== $p['link2'];
+		$tid  = 'bespoke-popup-title-' . $p['id'];
 		$xid    = 'bespoke-popup-text-' . $p['id'];
 		?>
 		<div class="bespoke-popup" hidden data-key="<?php echo esc_attr( $key ); ?>" data-start="<?php echo esc_attr( $start ? $start * 1000 : '' ); ?>" data-end="<?php echo esc_attr( $end ? $end * 1000 : '' ); ?>"<?php echo 'test' === $p['mode'] ? ' data-test="1"' : ''; ?>>
@@ -705,7 +784,7 @@ add_action( 'wp_footer', function () {
 				<?php endif; ?>
 				<?php if ( $img ) : ?>
 					<?php if ( '' !== $p['link'] ) : ?>
-						<a class="bespoke-popup__imglink" href="<?php echo esc_url( $p['link'] ); ?>" data-go><?php echo $img; // phpcs:ignore WordPress.Security.EscapeOutput -- built by bespoke_popup_media_html ?></a>
+						<a class="bespoke-popup__imglink" href="<?php echo esc_url( $p['link'] ); ?>"<?php echo bespoke_popup_is_external( $p['link'] ) ? ' target="_blank" rel="noopener" data-close' : ' data-go'; ?>><?php echo $img; // phpcs:ignore WordPress.Security.EscapeOutput -- built by bespoke_popup_media_html ?></a>
 					<?php else : ?>
 						<?php echo $img; // phpcs:ignore WordPress.Security.EscapeOutput -- built by bespoke_popup_media_html ?>
 					<?php endif; ?>
@@ -714,11 +793,16 @@ add_action( 'wp_footer', function () {
 					<h2 id="<?php echo esc_attr( $tid ); ?>" class="bespoke-popup__title"><?php echo esc_html( $p['heading'] ); ?></h2>
 				<?php endif; ?>
 				<div id="<?php echo esc_attr( $xid ); ?>" class="bespoke-popup__text"><?php echo wp_kses_post( wpautop( $p['message'] ) ); ?></div>
-				<?php if ( '' !== $p['link'] ) : ?>
-					<a class="bespoke-popup__ok" href="<?php echo esc_url( $p['link'] ); ?>" data-go><?php echo esc_html( $button ); ?></a>
-				<?php else : ?>
-					<button type="button" class="bespoke-popup__ok" data-close><?php echo esc_html( $button ); ?></button>
-				<?php endif; ?>
+				<div class="bespoke-popup__buttons<?php echo $two ? ' bespoke-popup__buttons--two' : ''; ?>">
+					<?php
+					// phpcs:ignore WordPress.Security.EscapeOutput -- built and escaped by bespoke_popup_button_html
+					echo bespoke_popup_button_html( $p['button'], $p['link'], __( 'OK, got it', 'bespoke-customiser' ) );
+					if ( $two ) {
+						// phpcs:ignore WordPress.Security.EscapeOutput -- built and escaped by bespoke_popup_button_html
+						echo bespoke_popup_button_html( $p['button2'], $p['link2'], __( 'Take a look', 'bespoke-customiser' ) );
+					}
+					?>
+				</div>
 			</div>
 		</div>
 		<?php
@@ -737,7 +821,11 @@ add_action( 'wp_footer', function () {
 		.bespoke-popup__imglink{display:block;}
 		.bespoke-popup__img{display:block;width:auto;height:auto;max-width:100%;max-height:45vh;margin:0 auto 18px;border-radius:8px;}
 		.bespoke-popup__text:empty{display:none;}
-		.bespoke-popup__ok{display:inline-block;margin-top:10px;min-width:160px;padding:13px 26px;border:0;border-radius:999px;background:#5DCAA5;color:#0E0E10 !important;font-weight:700;font-size:15px;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;text-decoration:none !important;cursor:pointer;}
+		.bespoke-popup__buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:10px;}
+		.bespoke-popup__buttons--two .bespoke-popup__ok{flex:1 1 150px;max-width:240px;min-width:0;}
+		.bespoke-popup__icon{display:inline-flex;flex:none;width:18px;height:18px;}
+		.bespoke-popup__icon svg{display:block;width:100%;height:100%;}
+		.bespoke-popup__ok{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;min-width:160px;padding:13px 26px;border:0;border-radius:999px;background:#5DCAA5;color:#0E0E10 !important;font-weight:700;font-size:15px;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;text-decoration:none !important;cursor:pointer;}
 		.bespoke-popup__ok:hover,.bespoke-popup__ok:focus-visible{background:#7DDCBB;outline:2px solid #F5F5F0;outline-offset:2px;}
 		.bespoke-popup__x{position:absolute;top:8px;right:10px;width:36px;height:36px;padding:0;border:0;background:none;color:#F5F5F0;font-size:28px;line-height:36px;cursor:pointer;opacity:.75;}
 		.bespoke-popup__x:hover,.bespoke-popup__x:focus-visible{opacity:1;color:#5DCAA5;background:none;}
@@ -745,7 +833,7 @@ add_action( 'wp_footer', function () {
 		.bespoke-popup__card--pic{max-width:580px;padding:10px 10px 22px;}
 		.bespoke-popup__card--pic .bespoke-popup__img{max-height:50vh;margin-bottom:16px;border-radius:10px;}
 		.bespoke-popup__card--pic-only .bespoke-popup__img{max-height:calc(100vh - 170px);}
-		.bespoke-popup__card--pic .bespoke-popup__title,.bespoke-popup__card--pic .bespoke-popup__text{padding:0 14px;}
+		.bespoke-popup__card--pic .bespoke-popup__title,.bespoke-popup__card--pic .bespoke-popup__text,.bespoke-popup__card--pic .bespoke-popup__buttons{padding:0 14px;}
 		.bespoke-popup__card--pic .bespoke-popup__test{margin:6px 44px 8px;}
 		/* Videos: --r is the video's shape, --maxh the tallest it may be. */
 		.bespoke-popup__video{display:block;width:100%;height:auto;margin:0 auto 18px;border-radius:8px;background:transparent;}
