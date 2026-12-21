@@ -1,0 +1,55 @@
+/**
+ * BEspoke Sport – SIN:Bin advert section (home page, and [bespoke_sinbin]).
+ * Printed by includes/customiser-sinbin.php. Every class starts "bsb".
+ *
+ * The phone is taller than the section on purpose. Its top stops inside the
+ * 10px gap under the Key Signings product boxes (so it never covers a product
+ * in the last row) and its bottom pokes out by the same amount (Nick, 21 Dec
+ * 2026: a lap at one end only looked like a mistake). --bsb-top / --bsb-under
+ * set how far; the 0.983 and 0.0085 are the clear strip above and below the
+ * phone inside each frame.
+ *
+ * The !important colours beat the site-wide link and paragraph colours in
+ * bespoke-master.css.
+ */
+.bsb { --bsb-phone: clamp(560px, 44vw, 680px); --bsb-top: 12px; --bsb-under: 12px; position: relative; z-index: 2; background: #000; color: #fff; font-family: Inter, system-ui, sans-serif; text-align: left; }
+.bsb *, .bsb *::before { box-sizing: border-box; }
+.bsb__glow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.bsb__glow::before { content: ""; position: absolute; left: 50%; top: 50%; width: 1000px; height: 900px; margin-left: -100px; transform: translateY(-50%); background: radial-gradient(closest-side, rgba(93, 202, 165, .24), rgba(93, 202, 165, .08) 55%, rgba(93, 202, 165, 0)); }
+.bsb__in { position: relative; max-width: 1200px; min-height: calc(var(--bsb-phone) * .983 - var(--bsb-top) - var(--bsb-under)); margin: 0 auto; padding: 40px 20px; display: flex; align-items: center; }
+.bsb__text { width: 58%; }
+.bsb .bsb__lockup { display: table; margin: 0 0 34px !important; font-family: Anton, sans-serif; text-transform: none; }
+.bsb__name { display: block; font-size: clamp(84px, 9.4vw, 148px); line-height: 1; letter-spacing: -.01em; white-space: nowrap; color: #fff; }
+.bsb__colon { color: #5dcaa5; }
+.bsb__by { display: block; margin: 12px 0 0 72%; font-size: clamp(20px, 1.9vw, 30px); line-height: 1; white-space: nowrap; color: #fff; }
+.bsb .bsb__head { margin: 0 0 14px; padding: 0; font-family: Anton, sans-serif; font-weight: 400; font-size: clamp(32px, 3.2vw, 48px); line-height: 1.12; letter-spacing: -.01em; text-transform: uppercase; color: #fff; }
+.bsb .bsb__head em { font-style: normal; color: #5dcaa5; }
+.bsb .bsb__line { margin: 0 0 26px; font-size: 18px; line-height: 1.5; color: #c3c9c6 !important; }
+.bsb__btns { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 18px; }
+.bsb .bsb__btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 24px; border-radius: 999px; background: #5dcaa5; color: #07130f !important; font-size: 16px; font-weight: 700; line-height: 1; text-decoration: none; transition: background .15s; }
+.bsb .bsb__btn:hover, .bsb .bsb__btn:focus-visible { background: #7fdcbc; color: #07130f !important; }
+.bsb .bsb__btn:focus-visible, .bsb .bsb__more:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.bsb__btn svg { width: 20px; height: 20px; fill: currentColor; flex: none; }
+.bsb .bsb__small { margin: 0; font-size: 14px; line-height: 1.6; color: #a9b1ae !important; }
+.bsb .bsb__more { color: #5dcaa5 !important; text-decoration: underline; text-underline-offset: 3px; }
+/* The phone */
+.bsb__phone { position: absolute; left: 83.4%; top: calc(-1 * var(--bsb-top) - var(--bsb-phone) * .0085); height: var(--bsb-phone); aspect-ratio: 680 / 1420; transform: translateX(-50%); pointer-events: none; }
+.bsb__phone::before { content: ""; position: absolute; left: 9%; right: 9%; top: 14%; bottom: 1%; border-radius: 60px; background: rgba(0, 0, 0, .75); filter: blur(34px); }
+.bsb__phone img, .bsb__phone canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; display: block; }
+.bsb__phone canvas { opacity: 0; }
+.bsb__phone.is-live canvas { opacity: 1; }
+.bsb__phone.is-live img { visibility: hidden; }
+@media (max-width: 1240px) { .bsb__in { padding-left: 32px; padding-right: 32px; } .bsb__phone { left: 80%; } }
+@media (max-width: 767px) {
+  .bsb { --bsb-phone: min(138vw, 600px); }
+  .bsb__in { display: block; min-height: 0; padding: 52px 22px 1px; }
+  .bsb__text { width: auto; }
+  .bsb__name { font-size: clamp(84px, 27vw, 130px); }
+  .bsb__by { font-size: 22px; }
+  .bsb .bsb__head { font-size: 36px; }
+  .bsb .bsb__line { font-size: 17px; text-wrap: balance; }
+  .bsb__btns { gap: 10px; }
+  .bsb .bsb__btn { flex: 1 1 140px; padding: 0 14px; }
+  .bsb__phone { position: relative; left: auto; top: auto; transform: none; margin: 34px auto calc(-1 * var(--bsb-under) - var(--bsb-phone) * .0085); }
+  .bsb__glow::before { left: 50%; top: auto; bottom: -160px; width: 760px; height: 800px; margin-left: -380px; transform: none; }
+}
